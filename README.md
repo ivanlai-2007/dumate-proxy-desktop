@@ -2,6 +2,8 @@
 
 把 DuMate 桌面版接到同一台電腦上的 OpenAI-compatible 客戶端。Windows 版提供圖形控制面板和系統匣，macOS 版可用捷徑或終端機啟動。
 
+### 有帮助欢迎点个Star！
+
 [下載 Windows 圖形版](https://github.com/ivanlai-2007/dumate-proxy-desktop/releases/latest)
 
 ![Windows 控制面板，顯示代理狀態、本機連線設定與啟停按鈕](docs/windows-preview.png)
