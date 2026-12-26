@@ -1,0 +1,16 @@
+.DS_Store
+dist/
+node_modules/
+*.exe
+*.zip
+*.log
+*.pem
+.env
+.env.*
+**/secrets/
+api-key
+api-key.txt
+auth.json
+.cookie-key
+tunnel.json
+desktop-profile.json

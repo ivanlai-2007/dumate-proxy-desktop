@@ -1,0 +1,35 @@
+﻿DuMate Proxy 圖形版｜Windows 10／11 x64
+
+第一次使用
+1. 安裝校方提供的 DuMate 桌面版，並登入自己的校園帳號。
+2. 對 ZIP 按右鍵，選「解壓縮全部」。
+3. 打開解壓後的資料夾，雙擊 DuMate Proxy.exe。
+4. 等面板顯示「代理已就緒」。如果 DuMate 未登入，請先在 DuMate 內完成登入。
+5. 在同一台電腦的 AI 客戶端選 OpenAI Compatible，API 類型選 Chat Completions。
+
+客戶端要填什麼
+Base URL = http://127.0.0.1:8787/v1
+本機端口 = 8787，只供這台 Windows 電腦的客戶端使用。
+API Key = 在面板按「複製金鑰」，再貼到客戶端的 API Key 欄。
+Model = 在面板按「複製模型」，再貼到客戶端的 Model 欄。
+首次啟動會隨機產生個人金鑰。請只複製到你信任的客戶端。
+
+背景運行與停止
+．按視窗右上角的 ×，代理仍會在背景運行。
+．點右下角系統匣裡的藍色 DuMate Proxy 圖示，可以回到面板。
+  如果看不到圖示，先點工作列時鐘旁的向上箭頭。
+．回到面板按「停止代理」，或對圖示按右鍵選「停止代理」。
+．選「結束工具」會同時停止代理並退出控制面板。
+．下次需要時再雙擊 DuMate Proxy.exe。Windows 登入時不會自動啟動。
+
+常見情況
+．等候 DuMate 登入：打開 DuMate，用自己的校園帳號登入，先在 DuMate 測一句話。
+．8787 端口被使用：先關閉舊版命令視窗或其他使用該端口的程式，再啟動代理。
+．聊天失敗：確認 DuMate 仍開著、帳號額度足夠，並重新複製金鑰與模型。
+．金鑰位置：面板可直接開啟 %LOCALAPPDATA%\DuMate Proxy。
+  如要重設，先停止代理，把 api-key.txt 改名備份，再啟動生成新金鑰。
+
+本包內附 Node.js v24.24.0。代理只監聽 127.0.0.1:8787，使用各自 DuMate 帳號的模型和額度。
+原始專案與授權 https://github.com/EFate/dumate-proxy
+原始專案版本 431b0b8c5b02331dc9ae1af2507f402c553e3f9b
+Node.js Windows x64 來源 https://nodejs.org/dist/v24.24.0/

@@ -1,0 +1,14 @@
+{
+  "name": "dumate-proxy-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "license": "SEE LICENSE IN LICENSE",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node start-proxy.mjs --console",
+    "check": "node --check start-proxy.mjs && node --check app/src/server.mjs && node --check app/src/catalog.mjs"
+  }
+}

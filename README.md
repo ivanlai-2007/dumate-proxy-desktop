@@ -1,0 +1,61 @@
+# DuMate Proxy Desktop
+
+把 DuMate 桌面版接到同一台電腦上的 OpenAI-compatible 客戶端。Windows 版提供圖形控制面板和系統匣，macOS 版可用捷徑或終端機啟動。
+
+[下載 Windows 圖形版](https://github.com/ivanlai-2007/dumate-proxy-desktop/releases/latest)
+
+![Windows 控制面板，顯示代理狀態、本機連線設定與啟停按鈕](docs/windows-preview.png)
+
+## Windows 10／11 x64
+
+1. 安裝 DuMate 桌面版，登入自己的帳號。校園版請使用校方提供的安裝方式。
+2. 到 Releases 下載 ZIP 並完整解壓，再雙擊 **DuMate Proxy.exe**。
+3. 等畫面顯示「代理已就緒」。在同一台電腦的 AI 客戶端選 **OpenAI Compatible** 和 **Chat Completions**，用面板上的按鈕複製網址、模型名及 API Key。
+
+按右上角 **×** 會收進工作列的系統匣，代理會繼續運行。點右下角藍色圖示可回到面板，按 **停止代理** 即可停止。也可對圖示按右鍵停止，或選 **結束工具** 同時停止代理並離開。Windows 包內附 Node.js。
+
+## macOS
+
+安裝 DuMate、登入自己的帳號，並安裝 Node.js 22 或以上版本。下載 Releases 頁面的 Source code ZIP 並解壓，或 clone 這個 repo。[Node.js 官方下載](https://nodejs.org/en/download)
+
+雙擊專案裡的 [macOS 啟動捷徑](macos/Start%20DuMate%20Proxy.command)，也可以在專案根目錄執行：
+
+```sh
+node start-proxy.mjs --console
+```
+
+終端機會顯示 API 位址、金鑰位置和目前的預設模型。要停止代理，在同一視窗按 **Control+C**。
+
+## 客戶端設定
+
+| 欄位 | 填寫內容 |
+| --- | --- |
+| Base URL | `http://127.0.0.1:8787/v1` |
+| API 類型 | Chat Completions |
+| 端口 | `8787`，只監聽本機 `127.0.0.1` |
+| Model | 使用面板或終端機顯示的名稱，也可從 `/v1/models` 讀取 |
+| API Key | 第一次啟動時自動產生。Windows 可在面板複製，macOS 可依終端機顯示的位置開啟檔案 |
+
+Windows 金鑰放在 `%LOCALAPPDATA%\DuMate Proxy\api-key.txt`。macOS 金鑰放在 `~/Library/Application Support/DuMate Proxy Desktop/api-key.txt`。重設時先停代理，把原金鑰檔改名備份，再啟動產生新的金鑰。
+
+可用的主要端點是 `GET /healthz`、`GET /v1/models` 和 `POST /v1/chat/completions`。聊天可用 `stream: true` 取得 SSE 串流。各端點用同一組本機 API Key。
+
+## 使用範圍
+
+- DuMate 需要保持開啟、登入，帳號的模型可用性和額度仍適用。Windows 圖形版已以模擬桌面閘道驗證；實際校園帳號的 Windows 相容性依該版 DuMate 為準。
+- 目前的轉接方式需要 DuMate 產生 `QianfanPersonalQuota` 模型設定，以及位於 `127.0.0.1` 的桌面閘道。切換 DuMate 帳號後，請重啟代理以載入新模型清單。
+- 基本部署只供同一台電腦使用。自行搭配 Cloudflare Tunnel 時，請先在本機確認 API Key 驗證，再依官方文件為自己的主機名配置入口。[Cloudflare Tunnel 設定文件](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/configuration-file/)
+
+## 從原始碼建置
+
+核心沒有 npm 依賴。執行 `npm run check` 可檢查語法。
+
+Windows 圖形版使用 WinForms。建置機需有 Windows x64、內建 .NET Framework 4.x，以及允許執行本機建置腳本的 PowerShell。在專案根目錄執行下列指令。
+
+```powershell
+.\windows\build.ps1
+```
+
+腳本驗證官方 Node.js ZIP 的 SHA-256、編譯圖形介面，並把可攜包放到 `dist/`。若已經下載該版本的 Node.js ZIP，可用 `-NodeArchive` 指定其路徑。
+
+新增的桌面程式和部署腳本使用 [MITNC-1.0](LICENSE)。上游代理保留 [原來的 MIT 授權](app/LICENSE)，Windows 可攜包也附上 Node.js 授權。[第三方授權與來源](THIRD_PARTY_NOTICES.md)
