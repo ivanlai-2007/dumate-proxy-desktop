@@ -4,6 +4,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -14,7 +15,7 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("DuMate Proxy")]
 [assembly: System.Reflection.AssemblyDescription("Local control panel for DuMate Proxy")]
 [assembly: System.Reflection.AssemblyProduct("DuMate Proxy for Windows")]
-[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.2.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 internal static class Launcher
@@ -57,8 +58,9 @@ internal sealed class ProxyWindow : Form
     private static readonly Color Green = Color.FromArgb(0, 110, 78);
 
     private readonly string packageRoot;
-    private readonly string keyFile;
+    private readonly string localData;
     private readonly Label stateLabel;
+    private readonly Label keyLocationLabel;
     private readonly Label detailLabel;
     private readonly Label feedbackLabel;
     private readonly TextBox modelBox;
@@ -73,6 +75,9 @@ internal sealed class ProxyWindow : Form
     private readonly JavaScriptSerializer messages = new JavaScriptSerializer();
 
     private Process worker;
+    private string proxyKey;
+    private string keyFile;
+    private string temporaryKey;
     private string lastError;
     private string defaultModel;
     private bool builtinCatalog;
@@ -83,10 +88,9 @@ internal sealed class ProxyWindow : Form
     internal ProxyWindow(string root)
     {
         packageRoot = root;
-        var localData = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+        localData = Environment.GetEnvironmentVariable("LOCALAPPDATA");
         if (String.IsNullOrEmpty(localData))
             localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-        keyFile = Path.Combine(localData, "DuMate Proxy", "api-key.txt");
 
         Text = "DuMate Proxy";
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
@@ -167,7 +171,9 @@ internal sealed class ProxyWindow : Form
             AccessibleName = "開啟儲存 API Key 的資料夾"
         };
         openFolder.LinkClicked += delegate { OpenKeyFolder(); };
-        Add(settings, TextLabel(@"金鑰位置  %LOCALAPPDATA%\DuMate Proxy\api-key.txt", 9, false, Muted), 4);
+        keyLocationLabel = TextLabel("首次啟動代理時取得金鑰。", 9, false, Muted);
+        Add(settings, keyLocationLabel, 4);
+        LimitWrap(settings, keyLocationLabel, 34);
         Add(settings, openFolder, 3);
         feedbackLabel = TextLabel("", 9, false, Muted);
         Add(settings, feedbackLabel, 0);
@@ -287,10 +293,23 @@ internal sealed class ProxyWindow : Form
         stopButton.Enabled = worker != null && !stopping;
         trayStop.Enabled = stopButton.Enabled;
         copyModel.Enabled = worker != null && !stopping && !String.IsNullOrEmpty(defaultModel);
-        bool keyExists = File.Exists(keyFile);
-        copyKey.Enabled = keyExists;
-        openFolder.Enabled = keyExists;
-        keyBox.Text = keyExists ? "已儲存，請按右側複製" : "首次啟動時產生";
+        copyKey.Enabled = proxyKey != null;
+        openFolder.Enabled = keyFile != null;
+        if (keyFile != null)
+        {
+            keyBox.Text = "已儲存，請按右側複製";
+            keyLocationLabel.Text = @"金鑰位置  %LOCALAPPDATA%\" + Path.GetFileName(Path.GetDirectoryName(keyFile)) + @"\api-key.txt";
+        }
+        else if (proxyKey != null)
+        {
+            keyBox.Text = "本次執行金鑰，請按右側複製";
+            keyLocationLabel.Text = "無法寫入本機資料夾，金鑰暫存在記憶體。結束工具後會失效。";
+        }
+        else
+        {
+            keyBox.Text = "首次啟動時產生";
+            keyLocationLabel.Text = "首次啟動代理時取得金鑰。";
+        }
     }
 
     private void SetStatus(string title, string description, Color color)
@@ -315,7 +334,8 @@ internal sealed class ProxyWindow : Form
 
         lastError = null;
         stopping = false;
-        var info = new ProcessStartInfo(executable, "\"" + script + "\"") {
+        PrepareProxyKey();
+        var info = new ProcessStartInfo(executable, "\"" + script + "\" --managed-key") {
             WorkingDirectory = packageRoot,
             UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardInput = true, RedirectStandardOutput = true, RedirectStandardError = true,
@@ -349,7 +369,26 @@ internal sealed class ProxyWindow : Form
             worker = null;
             process.Dispose();
             SetStatus("啟動失敗", "請確認使用 Windows 10 或 11 x64，並已完整解壓這個資料夾。", Red);
+            return;
         }
+
+        try
+        {
+            process.StandardInput.WriteLine(proxyKey);
+            process.StandardInput.Flush();
+        }
+        catch (IOException) { ShowPipeError(process); }
+        catch (InvalidOperationException) { ShowPipeError(process); }
+    }
+
+    private void ShowPipeError(Process process)
+    {
+        lastError = "圖形面板無法把金鑰傳給代理。請完整解壓新版 ZIP 再啟動。"
+            + Environment.NewLine + "診斷代碼  GUI_KEY_PIPE";
+        SetStatus("啟動失敗", lastError, Red);
+        try { process.StandardInput.Close(); }
+        catch (IOException) {}
+        catch (InvalidOperationException) {}
     }
 
     public sealed class WorkerStatus
@@ -452,19 +491,69 @@ internal sealed class ProxyWindow : Form
             SetStatus("代理已結束", "如果仍要使用，請再按啟動代理。" + Environment.NewLine + "診斷代碼  BACKEND_EXIT", Red);
     }
 
-    private void CopyKey()
+    private static string GenerateProxyKey()
     {
-        try {
-            var value = File.ReadAllText(keyFile).Trim();
-            if (!Regex.IsMatch(value, @"^[a-f0-9]{64}$"))
+        var bytes = new byte[32];
+        using (var random = RandomNumberGenerator.Create()) random.GetBytes(bytes);
+        return BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+    }
+
+    private static string ReadOrCreateKey(string file, string proposed)
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(file));
+        if (!File.Exists(file))
+        {
+            try
             {
-                feedbackLabel.Text = "金鑰格式有誤，請查看使用說明。";
+                using (var stream = new FileStream(file, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    var bytes = Encoding.ASCII.GetBytes(proposed + Environment.NewLine);
+                    stream.Write(bytes, 0, bytes.Length);
+                }
+            }
+            catch (IOException)
+            {
+                if (!File.Exists(file)) throw;
+            }
+        }
+
+        var value = File.ReadAllText(file).Trim();
+        return Regex.IsMatch(value, @"^[a-f0-9]{64}$") ? value : null;
+    }
+
+    private void PrepareProxyKey()
+    {
+        var proposed = temporaryKey ?? GenerateProxyKey();
+        keyFile = null;
+
+        if (!String.IsNullOrWhiteSpace(localData) && Path.IsPathRooted(localData)
+            && !localData.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            foreach (var directory in new[] { "DuMate Proxy", "DuMate Proxy Desktop" })
+            {
+                var candidate = Path.Combine(localData, directory, "api-key.txt");
+                string value;
+                try { value = ReadOrCreateKey(candidate, proposed); }
+                catch (IOException) { continue; }
+                catch (UnauthorizedAccessException) { continue; }
+                catch (System.Security.SecurityException) { continue; }
+
+                if (value == null) continue;
+                keyFile = candidate;
+                proxyKey = value;
+                temporaryKey = null;
                 return;
             }
-            CopyValue(value, "已複製 API Key。請貼到客戶端的 API Key 欄位。");
         }
-        catch (IOException) { feedbackLabel.Text = "暫時讀不到金鑰，請稍後再試。"; }
-        catch (UnauthorizedAccessException) { feedbackLabel.Text = "目前無法讀取金鑰資料夾。"; }
+
+        temporaryKey = proposed;
+        proxyKey = proposed;
+    }
+
+    private void CopyKey()
+    {
+        if (proxyKey != null)
+            CopyValue(proxyKey, "已複製 API Key。請貼到客戶端的 API Key 欄位。");
     }
 
     private void CopyValue(string value, string message)
@@ -475,8 +564,9 @@ internal sealed class ProxyWindow : Form
 
     private void OpenKeyFolder()
     {
+        if (keyFile == null) return;
         try { Process.Start(Path.GetDirectoryName(keyFile)); }
-        catch (Win32Exception) { feedbackLabel.Text = "請在檔案總管開啟 %LOCALAPPDATA%\\DuMate Proxy。"; }
+        catch (Win32Exception) { feedbackLabel.Text = "請在檔案總管開啟面板顯示的金鑰位置。"; }
     }
 
     private void OnUiThread(Action action)

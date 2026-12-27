@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
+import { once } from "node:events";
 import {
   existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync,
 } from "node:fs";
@@ -7,6 +8,7 @@ import { Agent, request as httpRequest } from "node:http";
 import { createConnection } from "node:net";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { Readable } from "node:stream";
 import { setTimeout as delay } from "node:timers/promises";
 import { importCatalog } from "./app/src/catalog.mjs";
@@ -35,6 +37,7 @@ class StartupError extends Error {
 const lifetime = new AbortController();
 const signal = lifetime.signal;
 const consoleMode = process.argv.includes("--console");
+const managedKey = !consoleMode && process.argv.includes("--managed-key");
 if (consoleMode) {
   process.once("SIGINT", () => lifetime.abort());
   process.once("SIGTERM", () => lifetime.abort());
@@ -333,14 +336,32 @@ function createDesktopGateway(profileId, config) {
   return { checkConnection, chat, chatJson };
 }
 
+async function readManagedKey() {
+  const reader = createInterface({ input: process.stdin, terminal: false });
+  try {
+    const [line] = await once(reader, "line", {
+      signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    });
+    const key = line.trim();
+    if (/^[a-f0-9]{64}$/.test(key)) return key;
+  } catch (error) {
+    if (signal.aborted) throw error;
+  } finally {
+    reader.close();
+    if (!signal.aborted) process.stdin.resume();
+  }
+  throw new StartupError("GUI_KEY_PIPE", "圖形面板未能提供 API Key。請完整解壓新版 ZIP 再啟動。");
+}
+
 async function main() {
+  const suppliedKey = managedKey ? await readManagedKey() : undefined;
   const desktop = await waitForDesktop();
   signal.throwIfAborted();
   const catalog = readModelCatalog(desktop.raw);
   const config = loadConfig({
     DUMATE_HOST: "127.0.0.1",
     DUMATE_PORT: "8787",
-    DUMATE_PROXY_API_KEY: await localProxyKey(),
+    DUMATE_PROXY_API_KEY: suppliedKey ?? await localProxyKey(),
     DUMATE_STATE_DIR: localData,
     DUMATE_LOG_LEVEL: "silent",
   });

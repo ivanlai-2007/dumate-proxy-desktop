@@ -24,7 +24,7 @@
 | --- | --- |
 | DESKTOP_LOGIN、DESKTOP_CONFIG、DESKTOP_OFFLINE | 保持 DuMate 開啟並登入，在 DuMate 內試一次對話，再按「啟動代理」。 |
 | DESKTOP_GATEWAY | 目前的 DuMate 版本沒有提供代理可用的本機閘道格式。回報時附上 DuMate 版本。 |
-| KEY_STORAGE 開頭 | 檢查 Windows 個人資料夾能否寫入。若路徑被同名檔案占住，請先備份該檔案。 |
+| KEY_STORAGE 開頭 | 命令列模式無法讀寫金鑰。Windows 圖形版可使用替代資料夾或本次執行金鑰。 |
 | KEY_FORMAT | 停止代理，將舊的金鑰檔改名備份，再啟動產生新金鑰。 |
 | PORT_IN_USE | 8787 上有其他服務。停止原本的命令列代理後再試。 |
 | PORT_DENIED | Windows 拒絕監聽 8787。即使沒有程式占用，該端口也可能被系統保留。 |
@@ -51,7 +51,9 @@ node start-proxy.mjs --console
 | Model | 使用面板或終端機顯示的名稱，也可從 `/v1/models` 讀取 |
 | API Key | 第一次啟動時自動產生。Windows 可在面板複製，macOS 可依終端機顯示的位置開啟檔案 |
 
-Windows 金鑰放在 `%LOCALAPPDATA%\DuMate Proxy\api-key.txt`。macOS 金鑰放在 `~/Library/Application Support/DuMate Proxy Desktop/api-key.txt`。重設時先停代理，把原金鑰檔改名備份，再啟動產生新的金鑰。
+Windows 優先把金鑰放在 `%LOCALAPPDATA%\DuMate Proxy\api-key.txt`。macOS 金鑰放在 `~/Library/Application Support/DuMate Proxy Desktop/api-key.txt`。重設時先停代理，把原金鑰檔改名備份，再啟動產生新的金鑰。
+
+Windows 原位置不可用時，面板會嘗試 `%LOCALAPPDATA%\DuMate Proxy Desktop\api-key.txt`。兩個位置都無法使用時，面板仍可產生本次執行的金鑰。結束工具後該金鑰失效，下次啟動需重新複製。
 
 可用的主要端點是 `GET /healthz`、`GET /v1/models` 和 `POST /v1/chat/completions`。聊天可用 `stream: true` 取得 SSE 串流。各端點用同一組本機 API Key。
 
