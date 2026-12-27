@@ -6,6 +6,8 @@
 
 [下載 Windows 圖形版](https://github.com/ivanlai-2007/dumate-proxy-desktop/releases/latest)
 
+[English guide](windows/Start%20Here.txt) · [简体中文说明](windows/开始使用.txt) · [繁體中文說明](windows/開始使用.txt)
+
 ![Windows 控制面板，顯示代理狀態、本機連線設定與啟停按鈕](docs/windows-preview.png)
 
 ## Windows 10／11 x64
@@ -14,7 +16,7 @@
 2. 到 Releases 下載 ZIP 並完整解壓，再雙擊 **DuMate Proxy.exe**。
 3. 等畫面顯示「代理已就緒」。在同一台電腦的 AI 客戶端選 **OpenAI Compatible** 和 **Chat Completions**，用面板上的按鈕複製網址、模型名及 API Key。
 
-按右上角 **×** 會收進工作列的系統匣，代理會繼續運行。點右下角藍色圖示可回到面板，按 **停止代理** 即可停止。也可對圖示按右鍵停止，或選 **結束工具** 同時停止代理並離開。Windows 包內附 Node.js。
+按右上角 **×** 會收進工作列的系統匣，代理會繼續運行。點右下角藍色圖示可回到面板，按 **停止代理** 即可停止。也可對圖示按右鍵停止，或選 **結束工具** 同時停止代理並離開。Windows 包內附 Node.js。控制面板依 Windows 顯示語言選擇預設介面，也可切換英文、簡體中文與繁體中文。
 
 ### Windows 啟動問題
 
@@ -24,10 +26,12 @@
 | --- | --- |
 | DESKTOP_LOGIN、DESKTOP_CONFIG、DESKTOP_OFFLINE | 保持 DuMate 開啟並登入，在 DuMate 內試一次對話，再按「啟動代理」。 |
 | DESKTOP_GATEWAY | 目前的 DuMate 版本沒有提供代理可用的本機閘道格式。回報時附上 DuMate 版本。 |
-| KEY_STORAGE 開頭 | 命令列模式無法讀寫金鑰。Windows 圖形版可使用替代資料夾或本次執行金鑰。 |
+| KEY_STORAGE 開頭 | 命令列模式無法讀寫金鑰。Windows 圖形版可使用替代資料夾或 Windows 認證管理員。 |
 | KEY_FORMAT | 停止代理，將舊的金鑰檔改名備份，再啟動產生新金鑰。 |
 | PORT_IN_USE | 8787 上有其他服務。停止原本的命令列代理後再試。 |
 | PORT_DENIED | Windows 拒絕監聽 8787。即使沒有程式占用，該端口也可能被系統保留。 |
+
+GitHub 提供的 Windows 控制面板目前沒有 Authenticode 發行者簽章，SmartScreen 可能顯示「未知發行者」。Release 頁列出 ZIP 的 SHA-256，可核對下載完整性。正式發行者信任需透過受信任的程式碼簽章或 Microsoft Store 審核流程。若使用校方管理的電腦，請依校方安裝政策處理。[Microsoft SmartScreen 說明](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation)
 
 ## macOS
 
@@ -53,7 +57,7 @@ node start-proxy.mjs --console
 
 Windows 優先把金鑰放在 `%LOCALAPPDATA%\DuMate Proxy\api-key.txt`。macOS 金鑰放在 `~/Library/Application Support/DuMate Proxy Desktop/api-key.txt`。重設時先停代理，把原金鑰檔改名備份，再啟動產生新的金鑰。
 
-Windows 原位置不可用時，面板會嘗試 `%LOCALAPPDATA%\DuMate Proxy Desktop\api-key.txt`。兩個位置都無法使用時，面板仍可產生本次執行的金鑰。結束工具後該金鑰失效，下次啟動需重新複製。
+Windows 原位置不可用時，面板會嘗試 `%LOCALAPPDATA%\DuMate Proxy Desktop\api-key.txt`。兩個位置都無法使用時，改存 Windows 認證管理員，項目名稱為 `DuMateProxyDesktop.LocalApiKey`。同一台電腦和同一 Windows 帳號重新開啟後會沿用。若三個位置均不可用，面板才會提供本次執行的金鑰。
 
 可用的主要端點是 `GET /healthz`、`GET /v1/models` 和 `POST /v1/chat/completions`。聊天可用 `stream: true` 取得 SSE 串流。各端點用同一組本機 API Key。
 

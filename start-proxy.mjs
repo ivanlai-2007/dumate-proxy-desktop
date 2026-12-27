@@ -202,7 +202,7 @@ async function waitForDesktop() {
       lastError = error;
       if (shownCode !== error.code) {
         shownCode = error.code;
-        status("waiting", { message: error.message });
+        status("waiting", { code: error.code, message: error.message });
       }
     }
     await delay(800, undefined, { signal });

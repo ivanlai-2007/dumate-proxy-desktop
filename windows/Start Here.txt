@@ -1,0 +1,32 @@
+﻿DuMate Proxy Desktop for Windows 10 and 11 x64
+
+Get started
+1. Install DuMate Desktop and sign in to your own account.
+2. Extract the entire ZIP and double-click DuMate Proxy.exe.
+3. Select English, 简体中文 or 繁體中文 in the top right if needed.
+4. Wait for "Proxy is ready". In your AI client, choose OpenAI Compatible and Chat Completions.
+
+Client settings
+Base URL: http://127.0.0.1:8787/v1
+Port: 8787, for clients on this computer only.
+API Key: click Copy API key, then paste it into your client's API Key field.
+Model: use Copy model or choose a model from the client's model list.
+
+Saving the API key
+The app keeps an existing valid key when possible. If the local key files cannot
+be used, Windows Credential Manager saves the key for your account on this
+computer. If the panel says "Session key", copy a new key after exiting and
+reopening the app.
+
+Background and stopping
+Closing the window keeps the proxy running in the system tray. Click its icon
+to reopen the panel, or right-click and select Stop proxy or Exit DuMate Proxy.
+If the icon is hidden, open the arrow by the Windows clock.
+
+Troubleshooting
+Keep DuMate open and signed in. If the proxy cannot start, share the diagnostic
+code shown in the panel. On a school-managed device, follow the school's
+software policy if SmartScreen shows an unknown publisher. The GitHub release
+lists a SHA-256 checksum for the ZIP.
+
+Source: https://github.com/ivanlai-2007/dumate-proxy-desktop

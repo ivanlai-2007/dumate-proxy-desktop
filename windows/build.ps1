@@ -49,11 +49,15 @@ try {
     $manifest = Join-Path $windows 'Launcher.manifest'
     $icon = Join-Path $windows 'Launcher.ico'
     $code = Join-Path $windows 'Launcher.cs'
+    $keyStoreCode = Join-Path $windows 'WindowsKeyStore.cs'
+    $uiLanguageCode = Join-Path $windows 'UiLanguage.cs'
+    $strings = Join-Path $windows 'strings.json'
     $arguments = @(
         '/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/codepage:65001',
         '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll',
         '/reference:System.Web.Extensions.dll',
-        "/win32manifest:$manifest", "/win32icon:$icon", "/out:$executable", $code
+        "/win32manifest:$manifest", "/win32icon:$icon", "/out:$executable",
+        "/resource:$strings,DuMateProxyDesktop.Strings", $code, $keyStoreCode, $uiLanguageCode
     )
     & $compiler @arguments
     if ($LASTEXITCODE -ne 0) { throw 'Unable to compile the Windows control panel.' }

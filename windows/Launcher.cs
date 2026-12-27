@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
@@ -15,7 +16,7 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("DuMate Proxy")]
 [assembly: System.Reflection.AssemblyDescription("Local control panel for DuMate Proxy")]
 [assembly: System.Reflection.AssemblyProduct("DuMate Proxy for Windows")]
-[assembly: System.Reflection.AssemblyVersion("1.0.2.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.3.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 internal static class Launcher
@@ -72,14 +73,26 @@ internal sealed class ProxyWindow : Form
     private readonly LinkLabel openFolder;
     private readonly NotifyIcon tray;
     private readonly ToolStripMenuItem trayStop;
+    private readonly ToolStripMenuItem trayShow;
+    private readonly ToolStripMenuItem trayExit;
+    private readonly ComboBox languagePicker;
+    private readonly Dictionary<Control, string> translated = new Dictionary<Control, string>();
+    private readonly Dictionary<Control, string> accessible = new Dictionary<Control, string>();
     private readonly JavaScriptSerializer messages = new JavaScriptSerializer();
+    private readonly WindowsKeyStore windowsKeys = new WindowsKeyStore("DuMateProxyDesktop.LocalApiKey");
 
     private Process worker;
     private string proxyKey;
     private string keyFile;
     private string temporaryKey;
+    private bool keyInCredentialManager;
     private string lastError;
     private string defaultModel;
+    private int language = UiLanguage.Default();
+    private string statusTitle = "idle";
+    private string statusDetail = "idleDetail";
+    private string statusCode;
+    private string feedback;
     private bool builtinCatalog;
     private bool stopping;
     private bool quitRequested;
@@ -110,19 +123,37 @@ internal sealed class ProxyWindow : Form
         page.Padding = new Padding(22, 18, 22, 16);
         viewport.Controls.Add(page);
 
-        Add(page, TextLabel("DuMate Proxy", 24, true, Ink), 3);
-        Add(page, TextLabel("在這台電腦上，讓 AI 客戶端使用你的 DuMate 帳號。", 10, false, Muted), 16);
+        var header = new TableLayoutPanel {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, ColumnCount = 2, RowCount = 1
+        };
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        header.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        header.Controls.Add(TextLabel("DuMate Proxy", 24, true, Ink), 0, 0);
+        languagePicker = new ComboBox {
+            DropDownStyle = ComboBoxStyle.DropDownList, Anchor = AnchorStyles.Right, Width = 145
+        };
+        foreach (string name in UiLanguage.Names) languagePicker.Items.Add(name);
+        languagePicker.SelectedIndex = language;
+        var languageControl = Stack();
+        Add(languageControl, Translate(TextLabel("", 9, false, Muted), "language"), 1);
+        Add(languageControl, languagePicker, 0);
+        header.Controls.Add(languageControl, 1, 0);
+        Add(page, header, 3);
+        var subtitle = Translate(TextLabel("", 10, false, Muted), "subtitle");
+        Add(page, subtitle, 16);
+        LimitWrap(page, subtitle, 48);
 
         var statusCard = Stack();
         statusCard.BackColor = Color.White;
         statusCard.Padding = new Padding(16, 12, 16, 12);
-        stateLabel = TextLabel("尚未啟動", 15, true, Ink);
-        detailLabel = TextLabel("啟動後可用下方設定連線。", 10, false, Muted);
+        stateLabel = TextLabel("", 15, true, Ink);
+        detailLabel = TextLabel("", 10, false, Muted);
         Add(statusCard, stateLabel, 4);
         Add(statusCard, detailLabel, 9);
         var controls = new FlowLayoutPanel { AutoSize = true, WrapContents = false };
-        startButton = ActionButton("啟動代理", Blue, Color.White);
-        stopButton = ActionButton("停止代理", Color.White, Red);
+        startButton = ActionButton("start", Blue, Color.White);
+        stopButton = ActionButton("stop", Color.White, Red);
         startButton.Click += delegate { StartProxy(); };
         stopButton.Click += delegate { StopProxy(); };
         controls.Controls.Add(startButton);
@@ -134,8 +165,8 @@ internal sealed class ProxyWindow : Form
         var settings = Stack();
         settings.BackColor = Color.White;
         settings.Padding = new Padding(16, 12, 16, 12);
-        Add(settings, TextLabel("客戶端設定", 14, true, Ink), 3);
-        var settingHelp = TextLabel("在 AI 客戶端選 OpenAI Compatible，API 類型選 Chat Completions。", 10, false, Muted);
+        Add(settings, Translate(TextLabel("", 14, true, Ink), "settings"), 3);
+        var settingHelp = Translate(TextLabel("", 10, false, Muted), "settingsHelp");
         Add(settings, settingHelp, 10);
         LimitWrap(settings, settingHelp, 34);
 
@@ -147,31 +178,27 @@ internal sealed class ProxyWindow : Form
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
-        var urlCopy = ActionButton("複製網址", Color.White, Blue);
-        urlCopy.Click += delegate { CopyValue(BaseUrl, "已複製 API 位址。"); };
-        AddField(fields, "Base URL", ValueBox(BaseUrl), urlCopy);
-        AddField(fields, "本機端口", ValueBox("8787（只限這台電腦）"), null);
+        var urlCopy = ActionButton("copyUrl", Color.White, Blue);
+        urlCopy.Click += delegate { CopyValue(BaseUrl, "copiedUrl"); };
+        AddField(fields, "urlField", ValueBox(BaseUrl), urlCopy);
+        AddField(fields, "portField", Translate(ValueBox(""), "portValue"), null);
 
-        modelBox = ValueBox("啟動後顯示");
-        copyModel = ActionButton("複製模型", Color.White, Blue);
-        copyModel.Click += delegate { CopyValue(defaultModel, "已複製模型名稱。"); };
-        AddField(fields, "Model", modelBox, copyModel);
+        modelBox = ValueBox("");
+        copyModel = ActionButton("copyModel", Color.White, Blue);
+        copyModel.Click += delegate { CopyValue(defaultModel, "copiedModel"); };
+        AddField(fields, "modelField", modelBox, copyModel);
 
-        keyBox = ValueBox("首次啟動時產生");
-        copyKey = ActionButton("複製金鑰", Color.White, Blue);
+        keyBox = ValueBox("");
+        copyKey = ActionButton("copyKey", Color.White, Blue);
         copyKey.Click += delegate { CopyKey(); };
-        AddField(fields, "API Key", keyBox, copyKey);
+        AddField(fields, "keyField", keyBox, copyKey);
         Add(settings, fields, 7);
 
-        openFolder = new LinkLabel {
-            Text = "開啟金鑰資料夾",
-            AutoSize = true,
-            LinkColor = Blue,
-            ActiveLinkColor = Blue,
-            AccessibleName = "開啟儲存 API Key 的資料夾"
-        };
+        openFolder = Translate(new LinkLabel {
+            AutoSize = true, LinkColor = Blue, ActiveLinkColor = Blue
+        }, "openFolder");
         openFolder.LinkClicked += delegate { OpenKeyFolder(); };
-        keyLocationLabel = TextLabel("首次啟動代理時取得金鑰。", 9, false, Muted);
+        keyLocationLabel = TextLabel("", 9, false, Muted);
         Add(settings, keyLocationLabel, 4);
         LimitWrap(settings, keyLocationLabel, 34);
         Add(settings, openFolder, 3);
@@ -179,16 +206,18 @@ internal sealed class ProxyWindow : Form
         Add(settings, feedbackLabel, 0);
         Add(page, settings, 12);
 
-        var instructions = TextLabel("代理運行時請保持 DuMate 已登入。關閉這個視窗只會收到右下角系統匣，點圖示可回來停止代理。", 10, false, Muted);
+        var instructions = Translate(TextLabel("", 10, false, Muted), "footer");
         Add(page, instructions, 0);
         LimitWrap(page, instructions, 48);
 
         var menu = new ContextMenuStrip();
-        menu.Items.Add("顯示 DuMate Proxy", null, delegate { RestoreWindow(); });
-        trayStop = new ToolStripMenuItem("停止代理", null, delegate { StopProxy(); });
+        trayShow = new ToolStripMenuItem("", null, delegate { RestoreWindow(); });
+        menu.Items.Add(trayShow);
+        trayStop = new ToolStripMenuItem("", null, delegate { StopProxy(); });
         menu.Items.Add(trayStop);
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("結束工具", null, delegate { ExitTool(); });
+        trayExit = new ToolStripMenuItem("", null, delegate { ExitTool(); });
+        menu.Items.Add(trayExit);
         tray = new NotifyIcon { Icon = Icon, Text = "DuMate Proxy", ContextMenuStrip = menu, Visible = true };
         tray.MouseClick += delegate(object sender, MouseEventArgs e) {
             if (e.Button == MouseButtons.Left) RestoreWindow();
@@ -201,8 +230,15 @@ internal sealed class ProxyWindow : Form
             tray.Dispose();
             menu.Dispose();
         };
+        languagePicker.SelectedIndexChanged += delegate {
+            int selected = languagePicker.SelectedIndex;
+            if (selected < 0) return;
+            language = selected;
+            UiLanguage.Save(language);
+            ApplyLanguage();
+        };
         Shown += delegate { StartProxy(); };
-        UpdateButtons();
+        ApplyLanguage();
     }
 
     private static TableLayoutPanel Stack()
@@ -241,16 +277,16 @@ internal sealed class ProxyWindow : Form
         };
     }
 
-    private static Button ActionButton(string text, Color background, Color foreground)
+    private Button ActionButton(string key, Color background, Color foreground)
     {
         var button = new Button {
-            Text = text, AutoSize = true, MinimumSize = new Size(88, 32),
+            AutoSize = true, MinimumSize = new Size(88, 32),
             Padding = new Padding(8, 3, 8, 3), Margin = new Padding(0, 0, 8, 0),
             BackColor = background, ForeColor = foreground, FlatStyle = FlatStyle.Flat,
             UseVisualStyleBackColor = false,
         };
         button.FlatAppearance.BorderColor = background == Color.White ? Border : background;
-        return button;
+        return Translate(button, key);
     }
 
     private static TextBox ValueBox(string text)
@@ -265,12 +301,12 @@ internal sealed class ProxyWindow : Form
     {
         int row = fields.RowCount++;
         fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-        var label = TextLabel(name, 10, true, Ink);
+        var label = Translate(TextLabel("", 10, true, Ink), name);
         label.Anchor = AnchorStyles.Left;
         label.Margin = new Padding(0, 3, 12, 3);
         value.Anchor = AnchorStyles.Left | AnchorStyles.Right;
         value.Margin = new Padding(0, 4, 8, 4);
-        value.AccessibleName = name;
+        accessible.Add(value, name);
         fields.Controls.Add(label, 0, row);
         fields.Controls.Add(value, 1, row);
         if (button != null)
@@ -285,6 +321,30 @@ internal sealed class ProxyWindow : Form
         }
     }
 
+    private string T(string key)
+    {
+        return UiLanguage.Text(key, language);
+    }
+
+    private TControl Translate<TControl>(TControl control, string key) where TControl : Control
+    {
+        translated.Add(control, key);
+        control.Text = T(key);
+        return control;
+    }
+
+    private void ApplyLanguage()
+    {
+        foreach (var entry in translated) entry.Key.Text = T(entry.Value);
+        foreach (var entry in accessible) entry.Key.AccessibleName = T(entry.Value);
+        languagePicker.AccessibleName = T("language");
+        trayShow.Text = T("trayShow");
+        trayStop.Text = T("stop");
+        trayExit.Text = T("trayExit");
+        feedbackLabel.Text = feedback == null ? "" : T(feedback);
+        RenderStatus();
+    }
+
     private void UpdateButtons()
     {
         startButton.Enabled = worker == null && !quitRequested;
@@ -293,32 +353,56 @@ internal sealed class ProxyWindow : Form
         stopButton.Enabled = worker != null && !stopping;
         trayStop.Enabled = stopButton.Enabled;
         copyModel.Enabled = worker != null && !stopping && !String.IsNullOrEmpty(defaultModel);
+        modelBox.Text = defaultModel ?? T(statusTitle == "ready" ? "modelChoose" : "modelPending");
         copyKey.Enabled = proxyKey != null;
         openFolder.Enabled = keyFile != null;
         if (keyFile != null)
         {
-            keyBox.Text = "已儲存，請按右側複製";
-            keyLocationLabel.Text = @"金鑰位置  %LOCALAPPDATA%\" + Path.GetFileName(Path.GetDirectoryName(keyFile)) + @"\api-key.txt";
+            keyBox.Text = T("keySavedFile");
+            keyLocationLabel.Text = String.Format(T("keyFileLocation"), Path.GetFileName(Path.GetDirectoryName(keyFile)));
+        }
+        else if (keyInCredentialManager)
+        {
+            keyBox.Text = T("keySavedWindows");
+            keyLocationLabel.Text = T("keySavedWindowsDetail");
         }
         else if (proxyKey != null)
         {
-            keyBox.Text = "本次執行金鑰，請按右側複製";
-            keyLocationLabel.Text = "無法寫入本機資料夾，金鑰暫存在記憶體。結束工具後會失效。";
+            keyBox.Text = T("keyTemporary");
+            keyLocationLabel.Text = T("keyTemporaryDetail");
         }
         else
         {
-            keyBox.Text = "首次啟動時產生";
-            keyLocationLabel.Text = "首次啟動代理時取得金鑰。";
+            keyBox.Text = T("keyPending");
+            keyLocationLabel.Text = T("keyPendingDetail");
         }
     }
 
-    private void SetStatus(string title, string description, Color color)
+    private void SetStatus(string title, string description, Color color, string code = null)
     {
-        stateLabel.Text = title;
+        statusTitle = title;
+        statusDetail = description;
+        statusCode = code;
         stateLabel.ForeColor = color;
-        detailLabel.Text = description;
-        tray.Text = "DuMate Proxy · " + title;
+        RenderStatus();
+    }
+
+    private void RenderStatus()
+    {
+        stateLabel.Text = T(statusTitle);
+        detailLabel.Text = T(statusDetail);
+        if (!String.IsNullOrEmpty(statusCode))
+            detailLabel.Text += Environment.NewLine + String.Format(T("diagnostic"), statusCode);
+        tray.Text = "DuMate Proxy · " + stateLabel.Text;
         UpdateButtons();
+    }
+
+    private static string ErrorDetail(string code, string fallback)
+    {
+        if (code != null && code.StartsWith("KEY_STORAGE", StringComparison.Ordinal))
+            return "error.KEY_STORAGE";
+        string name = "error." + code;
+        return UiLanguage.Contains(name) ? name : fallback;
     }
 
     private void StartProxy()
@@ -328,7 +412,7 @@ internal sealed class ProxyWindow : Form
         var script = Path.Combine(packageRoot, "start-proxy.mjs");
         if (!File.Exists(executable) || !File.Exists(script))
         {
-            SetStatus("啟動失敗", "請先把 ZIP 完整解壓，再開啟解壓後的 DuMate Proxy。", Red);
+            SetStatus("startFailed", "extract", Red, "PACKAGE_FILES");
             return;
         }
 
@@ -357,7 +441,7 @@ internal sealed class ProxyWindow : Form
             });
         };
         worker = process;
-        SetStatus("正在啟動", "正在尋找 DuMate 桌面版與目前登入的帳號。", Blue);
+        SetStatus("starting", "startingDetail", Blue);
         try
         {
             process.Start();
@@ -368,7 +452,7 @@ internal sealed class ProxyWindow : Form
         {
             worker = null;
             process.Dispose();
-            SetStatus("啟動失敗", "請確認使用 Windows 10 或 11 x64，並已完整解壓這個資料夾。", Red);
+            SetStatus("startFailed", "runtime", Red, "BACKEND_START");
             return;
         }
 
@@ -383,9 +467,8 @@ internal sealed class ProxyWindow : Form
 
     private void ShowPipeError(Process process)
     {
-        lastError = "圖形面板無法把金鑰傳給代理。請完整解壓新版 ZIP 再啟動。"
-            + Environment.NewLine + "診斷代碼  GUI_KEY_PIPE";
-        SetStatus("啟動失敗", lastError, Red);
+        lastError = "GUI_KEY_PIPE";
+        SetStatus("startFailed", "error.GUI_KEY_PIPE", Red, lastError);
         try { process.StandardInput.Close(); }
         catch (IOException) {}
         catch (InvalidOperationException) {}
@@ -394,7 +477,6 @@ internal sealed class ProxyWindow : Form
     public sealed class WorkerStatus
     {
         public string type { get; set; }
-        public string message { get; set; }
         public string model { get; set; }
         public string code { get; set; }
         public string catalogSource { get; set; }
@@ -412,34 +494,29 @@ internal sealed class ProxyWindow : Form
         switch (update.type)
         {
             case "waiting":
-                SetStatus("等候 DuMate 登入", update.message, Blue);
+                SetStatus("waiting", ErrorDetail(update.code, "waitingDetail"), Blue);
                 break;
             case "ready":
                 defaultModel = update.model;
                 builtinCatalog = update.catalogSource == "builtin";
-                modelBox.Text = defaultModel ?? "請在客戶端選擇";
                 ShowReady();
                 break;
             case "desktop-connection":
                 if (update.connected)
                     ShowReady();
                 else
-                    SetStatus("DuMate 未連線", "請開啟 DuMate 並重新登入。若切換了帳號，請先停止，再啟動代理。", Red);
+                    SetStatus("offline", "offlineDetail", Red);
                 break;
             case "error":
-                lastError = update.message;
-                if (!String.IsNullOrWhiteSpace(update.code))
-                    lastError += Environment.NewLine + "診斷代碼  " + update.code;
-                SetStatus("啟動失敗", lastError, Red);
+                lastError = update.code ?? "PROXY_START";
+                SetStatus("startFailed", ErrorDetail(lastError, "error.PROXY_START"), Red, lastError);
                 break;
         }
     }
 
     private void ShowReady()
     {
-        SetStatus("代理已就緒", builtinCatalog
-            ? "桌面模型資料不完整，目前使用內建清單。各模型仍以帳號實際可用為準。"
-            : "可以把下方的網址、金鑰和模型填到這台電腦的客戶端。", Green);
+        SetStatus("ready", builtinCatalog ? "readyBuiltin" : "readyDetail", Green);
     }
 
     private void StopProxy()
@@ -447,7 +524,7 @@ internal sealed class ProxyWindow : Form
         var process = worker;
         if (process == null || stopping) return;
         stopping = true;
-        SetStatus("正在停止", "正在關閉本機端口，進行中的請求會中止。", Blue);
+        SetStatus("stopping", "stoppingDetail", Blue);
         try { process.StandardInput.Close(); }
         catch (InvalidOperationException) {}
         catch (IOException) {}
@@ -463,7 +540,7 @@ internal sealed class ProxyWindow : Form
                     if (process != worker) return;
                     stopping = false;
                     quitRequested = false;
-                    SetStatus("停止失敗", "請回到這個視窗，再按一次停止代理。", Red);
+                    SetStatus("stopFailed", "stopFailedDetail", Red);
                 });
             }
         });
@@ -477,18 +554,17 @@ internal sealed class ProxyWindow : Form
         bool requested = stopping;
         stopping = false;
         defaultModel = null;
-        modelBox.Text = "啟動後顯示";
         if (quitRequested)
         {
             Close();
             return;
         }
         if (requested)
-            SetStatus("代理已停止", "本機端口已關閉。再次按啟動代理即可使用。", Muted);
+            SetStatus("stopped", "stoppedDetail", Muted);
         else if (lastError != null)
-            SetStatus("啟動失敗", lastError, Red);
+            SetStatus("startFailed", ErrorDetail(lastError, "error.PROXY_START"), Red, lastError);
         else
-            SetStatus("代理已結束", "如果仍要使用，請再按啟動代理。" + Environment.NewLine + "診斷代碼  BACKEND_EXIT", Red);
+            SetStatus("ended", "endedDetail", Red, "BACKEND_EXIT");
     }
 
     private static string GenerateProxyKey()
@@ -523,9 +599,18 @@ internal sealed class ProxyWindow : Form
 
     private void PrepareProxyKey()
     {
-        var proposed = temporaryKey ?? GenerateProxyKey();
         keyFile = null;
+        keyInCredentialManager = false;
 
+        // A previously saved credential stays active if a file location becomes writable again.
+        var saved = windowsKeys.Read();
+        if (saved != null)
+        {
+            KeepWindowsKey(saved);
+            return;
+        }
+
+        var proposed = temporaryKey ?? GenerateProxyKey();
         if (!String.IsNullOrWhiteSpace(localData) && Path.IsPathRooted(localData)
             && !localData.StartsWith(@"\\", StringComparison.Ordinal))
         {
@@ -546,27 +631,47 @@ internal sealed class ProxyWindow : Form
             }
         }
 
+        saved = windowsKeys.SaveIfMissing(proposed);
+        if (saved != null)
+        {
+            KeepWindowsKey(saved);
+            return;
+        }
+
         temporaryKey = proposed;
         proxyKey = proposed;
+    }
+
+    private void KeepWindowsKey(string value)
+    {
+        proxyKey = value;
+        temporaryKey = null;
+        keyInCredentialManager = true;
     }
 
     private void CopyKey()
     {
         if (proxyKey != null)
-            CopyValue(proxyKey, "已複製 API Key。請貼到客戶端的 API Key 欄位。");
+            CopyValue(proxyKey, "copiedKey");
     }
 
     private void CopyValue(string value, string message)
     {
-        try { Clipboard.SetText(value); feedbackLabel.Text = message; }
-        catch (ExternalException) { feedbackLabel.Text = "剪貼簿暫時無法使用，請再按一次。"; }
+        try { Clipboard.SetText(value); ShowFeedback(message); }
+        catch (ExternalException) { ShowFeedback("clipboardBusy"); }
+    }
+
+    private void ShowFeedback(string key)
+    {
+        feedback = key;
+        feedbackLabel.Text = T(key);
     }
 
     private void OpenKeyFolder()
     {
         if (keyFile == null) return;
         try { Process.Start(Path.GetDirectoryName(keyFile)); }
-        catch (Win32Exception) { feedbackLabel.Text = "請在檔案總管開啟面板顯示的金鑰位置。"; }
+        catch (Win32Exception) { ShowFeedback("folderError"); }
     }
 
     private void OnUiThread(Action action)
@@ -597,7 +702,7 @@ internal sealed class ProxyWindow : Form
         Hide();
         if (trayNoticeShown) return;
         trayNoticeShown = true;
-        tray.ShowBalloonTip(3000, "DuMate Proxy 仍在背景運行", "點右下角系統匣的圖示可回到視窗，或按右鍵直接停止。", ToolTipIcon.Info);
+        tray.ShowBalloonTip(3000, T("balloonTitle"), T("balloonDetail"), ToolTipIcon.Info);
     }
 
     protected override void WndProc(ref Message message)

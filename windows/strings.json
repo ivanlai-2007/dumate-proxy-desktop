@@ -1,0 +1,352 @@
+{
+  "subtitle": [
+    "Use your DuMate account with an AI client on this computer.",
+    "在这台电脑上，让 AI 客户端使用你的 DuMate 帐号。",
+    "在這台電腦上，讓 AI 客戶端使用你的 DuMate 帳號。"
+  ],
+  "language": [
+    "Display language",
+    "显示语言",
+    "顯示語言"
+  ],
+  "start": [
+    "Start proxy",
+    "启动代理",
+    "啟動代理"
+  ],
+  "stop": [
+    "Stop proxy",
+    "停止代理",
+    "停止代理"
+  ],
+  "settings": [
+    "Client settings",
+    "客户端设置",
+    "客戶端設定"
+  ],
+  "settingsHelp": [
+    "Choose OpenAI Compatible and Chat Completions in your AI client.",
+    "在 AI 客户端选 OpenAI Compatible，API 类型选 Chat Completions。",
+    "在 AI 客戶端選 OpenAI Compatible，API 類型選 Chat Completions。"
+  ],
+  "copyUrl": [
+    "Copy URL",
+    "复制网址",
+    "複製網址"
+  ],
+  "copyModel": [
+    "Copy model",
+    "复制模型",
+    "複製模型"
+  ],
+  "copyKey": [
+    "Copy API key",
+    "复制密钥",
+    "複製金鑰"
+  ],
+  "urlField": [
+    "Base URL",
+    "Base URL",
+    "Base URL"
+  ],
+  "portField": [
+    "Local port",
+    "本地端口",
+    "本機端口"
+  ],
+  "portValue": [
+    "8787 (this computer only)",
+    "8787（仅限这台电脑）",
+    "8787（只限這台電腦）"
+  ],
+  "modelField": [
+    "Model",
+    "模型",
+    "模型"
+  ],
+  "keyField": [
+    "API Key",
+    "API Key",
+    "API Key"
+  ],
+  "modelPending": [
+    "Available after startup",
+    "启动后显示",
+    "啟動後顯示"
+  ],
+  "modelChoose": [
+    "Choose in the AI client",
+    "请在客户端选择",
+    "請在客戶端選擇"
+  ],
+  "keyPending": [
+    "Created on first use",
+    "首次启动时生成",
+    "首次啟動時產生"
+  ],
+  "keyPendingDetail": [
+    "An API key is prepared when the proxy starts.",
+    "首次启动代理时取得密钥。",
+    "首次啟動代理時取得金鑰。"
+  ],
+  "keySavedFile": [
+    "Saved. Use Copy API key.",
+    "已保存，请点击复制密钥。",
+    "已儲存，請按複製金鑰。"
+  ],
+  "keyFileLocation": [
+    "Key file  %LOCALAPPDATA%\\{0}\\api-key.txt",
+    "密钥位置  %LOCALAPPDATA%\\{0}\\api-key.txt",
+    "金鑰位置  %LOCALAPPDATA%\\{0}\\api-key.txt"
+  ],
+  "keySavedWindows": [
+    "Saved by Windows",
+    "Windows 已记住密钥",
+    "Windows 已記住金鑰"
+  ],
+  "keySavedWindowsDetail": [
+    "Windows Credential Manager keeps this key for your account on this computer.",
+    "已存入 Windows 凭据管理器。同一台电脑、同一帐号重新打开后会沿用。",
+    "已存入 Windows 認證管理員。同一台電腦、同一帳號重新開啟後會沿用。"
+  ],
+  "keyTemporary": [
+    "Session key. Use Copy API key.",
+    "本次运行密钥，请点击复制。",
+    "本次執行金鑰，請按複製。"
+  ],
+  "keyTemporaryDetail": [
+    "Windows could not save this key. It expires when you exit the app.",
+    "Windows 无法保存密钥，退出工具后会失效。",
+    "Windows 無法保存金鑰，結束工具後會失效。"
+  ],
+  "openFolder": [
+    "Open key folder",
+    "打开密钥文件夹",
+    "開啟金鑰資料夾"
+  ],
+  "footer": [
+    "Keep DuMate signed in. Closing this window hides it in the system tray. Open it there to stop the proxy.",
+    "代理运行时请保持 DuMate 已登录。关闭窗口会收进右下角系统托盘，点图标可回来停止代理。",
+    "代理運行時請保持 DuMate 已登入。關閉視窗會收進右下角系統匣，點圖示可回來停止代理。"
+  ],
+  "trayShow": [
+    "Show DuMate Proxy",
+    "显示 DuMate Proxy",
+    "顯示 DuMate Proxy"
+  ],
+  "trayExit": [
+    "Exit DuMate Proxy",
+    "退出工具",
+    "結束工具"
+  ],
+  "balloonTitle": [
+    "DuMate Proxy is running in the background",
+    "DuMate Proxy 仍在后台运行",
+    "DuMate Proxy 仍在背景運行"
+  ],
+  "balloonDetail": [
+    "Click the tray icon to open the window, or right-click it to stop the proxy.",
+    "点击右下角托盘图标打开窗口，也可以右键直接停止。",
+    "點右下角系統匣圖示回到視窗，也可以右鍵直接停止。"
+  ],
+  "idle": [
+    "Not started",
+    "尚未启动",
+    "尚未啟動"
+  ],
+  "idleDetail": [
+    "Start the proxy to use the settings below.",
+    "启动后可用下方设置连接。",
+    "啟動後可用下方設定連線。"
+  ],
+  "starting": [
+    "Starting",
+    "正在启动",
+    "正在啟動"
+  ],
+  "startingDetail": [
+    "Looking for DuMate and the signed-in account.",
+    "正在查找 DuMate 桌面版和当前登录帐号。",
+    "正在尋找 DuMate 桌面版與目前登入的帳號。"
+  ],
+  "waiting": [
+    "Waiting for DuMate",
+    "等待 DuMate 登录",
+    "等候 DuMate 登入"
+  ],
+  "waitingDetail": [
+    "Open DuMate, sign in and keep it running while the proxy connects.",
+    "请打开 DuMate 并登录，代理会等待连接。",
+    "請開啟 DuMate 並登入，代理會等候連線。"
+  ],
+  "ready": [
+    "Proxy is ready",
+    "代理已就绪",
+    "代理已就緒"
+  ],
+  "readyDetail": [
+    "Copy the URL, API key and model below into a client on this computer.",
+    "可以把下方的网址、密钥和模型填到这台电脑的客户端。",
+    "可以把下方的網址、金鑰和模型填到這台電腦的客戶端。"
+  ],
+  "readyBuiltin": [
+    "DuMate's model list is incomplete. The built-in list is shown. Availability depends on your account.",
+    "桌面模型资料不完整，暂用内置清单。各模型以帐号实际可用为准。",
+    "桌面模型資料不完整，暫用內建清單。各模型以帳號實際可用為準。"
+  ],
+  "offline": [
+    "DuMate disconnected",
+    "DuMate 未连接",
+    "DuMate 未連線"
+  ],
+  "offlineDetail": [
+    "Open DuMate and sign in. If you switched accounts, restart the proxy.",
+    "请打开 DuMate 并重新登录。切换帐号后，请重新启动代理。",
+    "請開啟 DuMate 並重新登入。切換帳號後，請重新啟動代理。"
+  ],
+  "startFailed": [
+    "Could not start",
+    "启动失败",
+    "啟動失敗"
+  ],
+  "stopping": [
+    "Stopping",
+    "正在停止",
+    "正在停止"
+  ],
+  "stoppingDetail": [
+    "Closing the local port. Current requests will be interrupted.",
+    "正在关闭本地端口，进行中的请求会中止。",
+    "正在關閉本機端口，進行中的請求會中止。"
+  ],
+  "stopFailed": [
+    "Could not stop",
+    "停止失败",
+    "停止失敗"
+  ],
+  "stopFailedDetail": [
+    "Open this window and select Stop proxy again.",
+    "请回到此窗口，再按一次停止代理。",
+    "請回到這個視窗，再按一次停止代理。"
+  ],
+  "stopped": [
+    "Proxy stopped",
+    "代理已停止",
+    "代理已停止"
+  ],
+  "stoppedDetail": [
+    "The local port is closed. Select Start proxy to use it again.",
+    "本地端口已关闭。再次按启动代理即可使用。",
+    "本機端口已關閉。再次按啟動代理即可使用。"
+  ],
+  "ended": [
+    "Proxy exited",
+    "代理已退出",
+    "代理已結束"
+  ],
+  "endedDetail": [
+    "Select Start proxy to try again.",
+    "如需继续使用，请再次启动代理。",
+    "如需繼續使用，請再次啟動代理。"
+  ],
+  "diagnostic": [
+    "Diagnostic code  {0}",
+    "诊断代码  {0}",
+    "診斷代碼  {0}"
+  ],
+  "copiedUrl": [
+    "API URL copied.",
+    "已复制 API 地址。",
+    "已複製 API 位址。"
+  ],
+  "copiedModel": [
+    "Model name copied.",
+    "已复制模型名。",
+    "已複製模型名稱。"
+  ],
+  "copiedKey": [
+    "API key copied. Paste it into your client's API Key field.",
+    "已复制 API Key。请粘贴到客户端的 API Key 栏。",
+    "已複製 API Key。請貼到客戶端的 API Key 欄位。"
+  ],
+  "clipboardBusy": [
+    "Clipboard is busy. Try again.",
+    "剪贴板暂时不可用，请再试一次。",
+    "剪貼簿暫時無法使用，請再按一次。"
+  ],
+  "folderError": [
+    "Open the key location shown above in File Explorer.",
+    "请在文件资源管理器中打开上方显示的密钥位置。",
+    "請在檔案總管開啟上方顯示的金鑰位置。"
+  ],
+  "extract": [
+    "Extract the complete ZIP, then open DuMate Proxy from the extracted folder.",
+    "请完整解压 ZIP，再从解压后的文件夹打开 DuMate Proxy。",
+    "請完整解壓 ZIP，再從解壓後的資料夾開啟 DuMate Proxy。"
+  ],
+  "runtime": [
+    "Use Windows 10 or 11 x64 and extract the complete ZIP.",
+    "请确认使用 Windows 10 或 11 x64，并已完整解压 ZIP。",
+    "請確認使用 Windows 10 或 11 x64，並已完整解壓 ZIP。"
+  ],
+  "error.DESKTOP_LOGIN": [
+    "DuMate sign-in was not found. Open DuMate and sign in.",
+    "找不到 DuMate 登录状态。请打开 DuMate 并登录。",
+    "找不到 DuMate 登入狀態。請開啟 DuMate 並登入。"
+  ],
+  "error.DESKTOP_CONFIG": [
+    "DuMate's model settings are unavailable. Try a chat directly in DuMate first.",
+    "无法读取 DuMate 的模型设置。请先在 DuMate 中完成一次对话。",
+    "無法讀取 DuMate 的模型設定。請先在 DuMate 完成一次對話。"
+  ],
+  "error.DESKTOP_GATEWAY": [
+    "The local gateway in this DuMate version is incompatible. Check that chat works in DuMate.",
+    "此版本的 DuMate 本地网关格式不兼容。请确认 DuMate 能直接对话。",
+    "此版本的 DuMate 本機閘道格式不相容。請確認 DuMate 能直接對話。"
+  ],
+  "error.DESKTOP_OFFLINE": [
+    "DuMate's local gateway did not respond. Keep DuMate open and try a chat in it.",
+    "DuMate 本地网关没有响应。请保持 DuMate 打开，并在其中试一次对话。",
+    "DuMate 本機閘道沒有回應。請保持 DuMate 開啟，並在其中試一次對話。"
+  ],
+  "error.MODEL_CATALOG": [
+    "Neither model list could be read. Extract a fresh copy of the ZIP.",
+    "无法读取模型列表。请重新完整解压 ZIP。",
+    "無法讀取模型清單。請重新完整解壓 ZIP。"
+  ],
+  "error.PORT_IN_USE": [
+    "Port 8787 is in use. Close the other program using it and try again.",
+    "本地 8787 端口已被使用。请关闭占用该端口的程序后重试。",
+    "本機 8787 端口已被使用。請關閉占用該端口的程式後重試。"
+  ],
+  "error.PORT_DENIED": [
+    "Windows refused to open port 8787. It may be reserved by the system.",
+    "Windows 拒绝监听 8787 端口，该端口可能被系统保留。",
+    "Windows 拒絕監聽 8787 端口，該端口可能被系統保留。"
+  ],
+  "error.PORT_BIND": [
+    "Could not open port 8787. Share the diagnostic code below.",
+    "无法监听 8787 端口。请提供下方的诊断代码。",
+    "無法監聽 8787 端口。請提供下方的診斷代碼。"
+  ],
+  "error.KEY_FORMAT": [
+    "The key file has an invalid format. Back it up, then restart the proxy.",
+    "密钥文件格式有误。请先备份，再重新启动代理。",
+    "金鑰檔格式有誤。請先備份，再重新啟動代理。"
+  ],
+  "error.KEY_STORAGE": [
+    "The API key could not be read or saved. Share the diagnostic code below.",
+    "无法读取或保存 API Key。请提供下方的诊断代码。",
+    "無法讀取或保存 API Key。請提供下方的診斷代碼。"
+  ],
+  "error.GUI_KEY_PIPE": [
+    "The control panel could not pass the key to the proxy. Extract a fresh copy of the complete ZIP.",
+    "面板未能把密钥传给代理。请重新完整解压新版 ZIP。",
+    "面板未能把金鑰傳給代理。請重新完整解壓新版 ZIP。"
+  ],
+  "error.PROXY_START": [
+    "The proxy encountered an error during startup. Share the diagnostic code below.",
+    "代理初始化时发生错误。请提供下方的诊断代码。",
+    "代理初始化時發生錯誤。請提供下方的診斷代碼。"
+  ]
+}
