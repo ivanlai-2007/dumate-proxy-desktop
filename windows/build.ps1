@@ -45,6 +45,7 @@ try {
     Get-ChildItem -LiteralPath $windows -Filter '*.txt' -File | Copy-Item -Destination $package
 
     $executable = Join-Path $package 'DuMate Proxy.exe'
+    Copy-Item -LiteralPath (Join-Path $windows 'Launcher.exe.config') -Destination ($executable + '.config')
     $manifest = Join-Path $windows 'Launcher.manifest'
     $icon = Join-Path $windows 'Launcher.ico'
     $code = Join-Path $windows 'Launcher.cs'

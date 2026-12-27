@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import {
-  existsSync, linkSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync,
+  existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync,
 } from "node:fs";
 import { Agent, request as httpRequest } from "node:http";
 import { createConnection } from "node:net";
@@ -25,7 +25,12 @@ const safeAccount = /^[A-Za-z0-9_-]{1,160}$/;
 const catalogPath = account => join(providerRoot, account, "config", "opencode", "opencode.json");
 const desktopAgent = new Agent({ keepAlive: true });
 
-class StartupError extends Error {}
+class StartupError extends Error {
+  constructor(code, message) {
+    super(message);
+    this.code = code;
+  }
+}
 
 const lifetime = new AbortController();
 const signal = lifetime.signal;
@@ -50,18 +55,19 @@ function status(type, details = {}) {
     console.log("Base URL  http://127.0.0.1:" + details.port + "/v1");
     console.log("API Key   " + keyPath);
     console.log("預設模型  " + (details.model ?? "由客戶端選擇"));
+    if (details.catalogSource === "builtin") console.log("桌面版的模型資料不完整，暫用內建清單。");
     console.log("按 Control-C 停止代理。");
   } else if (type === "desktop-connection") {
     console.log(details.connected ? "DuMate 連線已恢復。" : "DuMate 未連線，請確認桌面版仍開啟並登入。");
   } else if (type === "error") {
-    console.error(details.message);
+    console.error(details.message + " [" + details.code + "]");
   } else {
     console.log(details.message);
   }
 }
 
-function startupFailed(message) {
-  status("error", { message });
+function startupFailed(code, message) {
+  status("error", { code, message });
   process.exitCode = 1;
   process.stdin.destroy();
 }
@@ -93,24 +99,41 @@ function findDesktopCatalog({ profile, profileCount }) {
 }
 
 function readDesktopGateway() {
-  const account = activeProfile();
-  const path = findDesktopCatalog(account);
-  if (!path) throw new Error("desktop catalog unavailable");
-  const raw = readJson(path);
-  const { baseURL, apiKey } = raw.provider.QianfanPersonalQuota.options;
-  const url = new URL(baseURL);
-  if (url.protocol !== "http:" || url.hostname !== "127.0.0.1" || !url.port ||
+  let account;
+  try {
+    account = activeProfile();
+  } catch {
+    throw new StartupError("DESKTOP_LOGIN", "讀不到 DuMate 的登入狀態。請先在 DuMate 登入自己的帳號。");
+  }
+
+  let raw;
+  try {
+    const path = findDesktopCatalog(account);
+    if (path) raw = readJson(path);
+  } catch {
+    throw new StartupError("DESKTOP_CONFIG", "讀不到 DuMate 的桌面模型設定。請在 DuMate 先完成一次對話，再啟動代理。");
+  }
+  if (!raw) {
+    throw new StartupError("DESKTOP_CONFIG", "找不到目前帳號的桌面模型設定。請在 DuMate 先完成一次對話，再啟動代理。");
+  }
+
+  const options = raw.provider?.QianfanPersonalQuota?.options;
+  let url;
+  try { url = new URL(options?.baseURL); } catch { /* checked below */ }
+  const apiKey = options?.apiKey;
+  const loopback = { "127.0.0.1": "127.0.0.1", "localhost": "127.0.0.1", "[::1]": "::1" };
+  if (!url || url.protocol !== "http:" || !Object.hasOwn(loopback, url.hostname) || !url.port ||
       Number(url.port) === 8787 || url.pathname.replace(/\/$/, "") !== "/api/qianfanproxy/v1" ||
       url.search || url.hash || url.username || url.password ||
       typeof apiKey !== "string" || !/^[\x21-\x7E]+$/.test(apiKey)) {
-    throw new Error("unsupported desktop gateway");
+    throw new StartupError("DESKTOP_GATEWAY", "這個 DuMate 版本的模型閘道格式不相容。請先確認桌面版能直接對話。");
   }
-  return { port: Number(url.port), apiKey, raw, profileId: account.profile.profileId };
+  return { host: loopback[url.hostname], port: Number(url.port), apiKey, raw, profileId: account.profile.profileId };
 }
 
-function desktopIsListening(port) {
+function desktopIsListening({ host, port }) {
   return new Promise(resolve => {
-    const socket = createConnection({ host: "127.0.0.1", port });
+    const socket = createConnection({ host, port });
     const finish = ready => {
       socket.destroy();
       resolve(ready);
@@ -122,12 +145,11 @@ function desktopIsListening(port) {
 }
 
 async function existingDesktop() {
-  try {
-    const desktop = readDesktopGateway();
-    if (await desktopIsListening(desktop.port)) return desktop;
-  } catch {
-    // During desktop startup, its login and model files may still be missing.
+  const desktop = readDesktopGateway();
+  if (!await desktopIsListening(desktop)) {
+    throw new StartupError("DESKTOP_OFFLINE", "DuMate 的本機閘道沒有回應。請保持 DuMate 開啟、確認能直接對話，再啟動代理。");
   }
+  return desktop;
 }
 
 function openDuMate() {
@@ -159,40 +181,70 @@ function openDuMate() {
 }
 
 async function waitForDesktop() {
-  const current = await existingDesktop();
-  if (current) return current;
-  if (await openDuMate()) {
-    status("waiting", { message: "請等候 DuMate 啟動。如果出現登入畫面，請登入校園帳號。" });
-  } else {
-    status("waiting", { message: "請開啟 DuMate 並登入自己的校園帳號，這個視窗會等候連線。" });
+  try {
+    return await existingDesktop();
+  } catch (error) {
+    if (!(error instanceof StartupError)) throw error;
   }
+  await openDuMate();
+  signal.throwIfAborted();
+  let lastError;
+  let shownCode;
   const deadline = Date.now() + 45000;
   while (Date.now() < deadline) {
-    const desktop = await existingDesktop();
-    if (desktop) return desktop;
+    try {
+      return await existingDesktop();
+    } catch (error) {
+      if (!(error instanceof StartupError)) throw error;
+      lastError = error;
+      if (shownCode !== error.code) {
+        shownCode = error.code;
+        status("waiting", { message: error.message });
+      }
+    }
     await delay(800, undefined, { signal });
   }
-  throw new StartupError("找不到 DuMate 的本機模型閘道。請在 DuMate 登入校園帳號、確認可正常對話後，再雙擊啟動。");
+  throw lastError;
 }
 
-function localProxyKey() {
-  mkdirSync(localData, { recursive: true, mode: 0o700 });
-  if (!existsSync(keyPath)) {
-    const temporary = join(localData, ".new-key-" + randomBytes(12).toString("hex"));
-    writeFileSync(temporary, randomBytes(32).toString("hex") + "\n", { mode: 0o600, flag: "wx" });
+function readModelCatalog(raw) {
+  try {
+    return importCatalog(raw, { source: "desktop", env: {} });
+  } catch {
     try {
-      linkSync(temporary, keyPath);
-    } catch (error) {
-      if (error.code !== "EEXIST") throw error;
-    } finally {
-      unlinkSync(temporary);
+      const builtin = readJson(new URL("./app/src/models.default.json", import.meta.url));
+      return importCatalog(builtin, { source: "builtin", env: {} });
+    } catch {
+      throw new StartupError("MODEL_CATALOG", "桌面模型資料不完整，內建清單也無法讀取。請重新完整解壓安裝包。");
     }
   }
-  const key = readFileSync(keyPath, "utf8").trim();
-  if (!/^[a-f0-9]{64}$/.test(key)) {
-    throw new StartupError("api-key.txt 格式有誤。請移走舊檔後重新啟動，讓程式產生新金鑰。");
+}
+
+async function localProxyKey() {
+  try {
+    mkdirSync(localData, { recursive: true, mode: 0o700 });
+    if (!existsSync(keyPath)) {
+      try {
+        // Exclusive creation preserves a key written by another launcher and requires no hard-link support.
+        writeFileSync(keyPath, randomBytes(32).toString("hex") + "\n", { mode: 0o600, flag: "wx" });
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
+      }
+    }
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const key = readFileSync(keyPath, "utf8").trim();
+      if (/^[a-f0-9]{64}$/.test(key)) return key;
+      if (key) break;
+      await delay(70, undefined, { signal });
+    }
+  } catch (error) {
+    if (signal.aborted) throw error;
+    const suffix = ["EACCES", "EPERM", "ENOTDIR", "EISDIR", "ENOSPC", "EEXIST"].includes(error.code)
+      ? "_" + error.code : "";
+    throw new StartupError("KEY_STORAGE" + suffix,
+      "無法在個人資料夾建立或讀取 API Key。請確認資料夾可寫入，或將下方診斷代碼提供給維護者。");
   }
-  return key;
+  throw new StartupError("KEY_FORMAT", "api-key.txt 格式有誤。請先備份舊檔，再重新啟動，以產生新金鑰。");
 }
 
 function requestDesktop(desktop, body, signal) {
@@ -200,7 +252,7 @@ function requestDesktop(desktop, body, signal) {
     // Use a dedicated loopback connection even when a system HTTP proxy is configured.
     const request = httpRequest({
       agent: desktopAgent,
-      hostname: "127.0.0.1",
+      hostname: desktop.host,
       port: desktop.port,
       path: "/api/qianfanproxy/v1/chat/completions",
       method: "POST",
@@ -251,7 +303,7 @@ function createDesktopGateway(profileId, config) {
 
   async function checkConnection() {
     const desktop = activeGateway();
-    if (!await desktopIsListening(desktop.port)) throw new Error("desktop gateway disconnected");
+    if (!await desktopIsListening(desktop)) throw new Error("desktop gateway disconnected");
   }
 
   async function chat(body, { signal } = {}) {
@@ -284,11 +336,11 @@ function createDesktopGateway(profileId, config) {
 async function main() {
   const desktop = await waitForDesktop();
   signal.throwIfAborted();
-  const catalog = importCatalog(desktop.raw, { source: "desktop", env: {} });
+  const catalog = readModelCatalog(desktop.raw);
   const config = loadConfig({
     DUMATE_HOST: "127.0.0.1",
     DUMATE_PORT: "8787",
-    DUMATE_PROXY_API_KEY: localProxyKey(),
+    DUMATE_PROXY_API_KEY: await localProxyKey(),
     DUMATE_STATE_DIR: localData,
     DUMATE_LOG_LEVEL: "silent",
   });
@@ -323,13 +375,17 @@ async function main() {
   }, { once: true });
 
   server.on("error", error => {
-    startupFailed(error.code === "EADDRINUSE"
-      ? "本機 8787 端口已被使用。請先關閉其他使用此端口的代理，再按啟動。"
-      : "無法監聽本機 8787 端口。");
+    if (error.code === "EADDRINUSE") {
+      startupFailed("PORT_IN_USE", "本機 8787 端口已被使用。請關閉其他使用此端口的服務後，再啟動代理。");
+    } else if (error.code === "EACCES") {
+      startupFailed("PORT_DENIED", "系統拒絕監聽本機 8787 端口。即使沒有服務監聽，這個端口也可能被系統保留。");
+    } else {
+      startupFailed("PORT_BIND", "無法監聽本機 8787 端口。請提供下方的診斷代碼。");
+    }
   });
   server.listen(config.port, config.host, () => {
     if (signal.aborted) return;
-    status("ready", { model: catalog.defaultChatModel, port: config.port });
+    status("ready", { model: catalog.defaultChatModel, port: config.port, catalogSource: catalog.source });
     let connected = true;
     healthTimer = setInterval(async () => {
       let ready = false;
@@ -353,8 +409,7 @@ try {
   if (signal.aborted) {
     process.stdin.destroy();
   } else {
-    startupFailed(error instanceof StartupError
-      ? error.message
-      : "無法啟動代理。請確認 DuMate 已登入，且目前的使用者帳號可寫入本機資料夾。");
+    if (error instanceof StartupError) startupFailed(error.code, error.message);
+    else startupFailed("PROXY_START", "代理在初始化時發生錯誤。請將下方的診斷代碼與版本提供給維護者。");
   }
 }

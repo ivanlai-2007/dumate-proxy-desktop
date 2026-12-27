@@ -16,6 +16,19 @@
 
 按右上角 **×** 會收進工作列的系統匣，代理會繼續運行。點右下角藍色圖示可回到面板，按 **停止代理** 即可停止。也可對圖示按右鍵停止，或選 **結束工具** 同時停止代理並離開。Windows 包內附 Node.js。
 
+### Windows 啟動問題
+
+「啟動失敗」下方會顯示診斷代碼。回報時只需附上版本、顯示縮放比例和代碼。
+
+| 診斷代碼 | 處理方式 |
+| --- | --- |
+| DESKTOP_LOGIN、DESKTOP_CONFIG、DESKTOP_OFFLINE | 保持 DuMate 開啟並登入，在 DuMate 內試一次對話，再按「啟動代理」。 |
+| DESKTOP_GATEWAY | 目前的 DuMate 版本沒有提供代理可用的本機閘道格式。回報時附上 DuMate 版本。 |
+| KEY_STORAGE 開頭 | 檢查 Windows 個人資料夾能否寫入。若路徑被同名檔案占住，請先備份該檔案。 |
+| KEY_FORMAT | 停止代理，將舊的金鑰檔改名備份，再啟動產生新金鑰。 |
+| PORT_IN_USE | 8787 上有其他服務。停止原本的命令列代理後再試。 |
+| PORT_DENIED | Windows 拒絕監聽 8787。即使沒有程式占用，該端口也可能被系統保留。 |
+
 ## macOS
 
 安裝 DuMate、登入自己的帳號，並安裝 Node.js 22 或以上版本。下載 Releases 頁面的 Source code ZIP 並解壓，或 clone 這個 repo。[Node.js 官方下載](https://nodejs.org/en/download)

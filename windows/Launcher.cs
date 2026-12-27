@@ -14,7 +14,8 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("DuMate Proxy")]
 [assembly: System.Reflection.AssemblyDescription("Local control panel for DuMate Proxy")]
 [assembly: System.Reflection.AssemblyProduct("DuMate Proxy for Windows")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.1.0")]
+[assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 internal static class Launcher
 {
@@ -74,6 +75,7 @@ internal sealed class ProxyWindow : Form
     private Process worker;
     private string lastError;
     private string defaultModel;
+    private bool builtinCatalog;
     private bool stopping;
     private bool quitRequested;
     private bool trayNoticeShown;
@@ -93,7 +95,7 @@ internal sealed class ProxyWindow : Form
         AutoScaleMode = AutoScaleMode.Dpi;
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(650, 590);
-        MinimumSize = new Size(565, 540);
+        MinimumSize = new Size(490, 440);
         BackColor = Canvas;
         ForeColor = Ink;
 
@@ -129,22 +131,33 @@ internal sealed class ProxyWindow : Form
         settings.BackColor = Color.White;
         settings.Padding = new Padding(16, 12, 16, 12);
         Add(settings, TextLabel("客戶端設定", 14, true, Ink), 3);
-        Add(settings, TextLabel("在 AI 客戶端選 OpenAI Compatible，API 類型選 Chat Completions。", 10, false, Muted), 10);
+        var settingHelp = TextLabel("在 AI 客戶端選 OpenAI Compatible，API 類型選 Chat Completions。", 10, false, Muted);
+        Add(settings, settingHelp, 10);
+        LimitWrap(settings, settingHelp, 34);
+
+        var fields = new TableLayoutPanel {
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 3, RowCount = 0, Margin = Padding.Empty,
+        };
+        fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        fields.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
 
         var urlCopy = ActionButton("複製網址", Color.White, Blue);
         urlCopy.Click += delegate { CopyValue(BaseUrl, "已複製 API 位址。"); };
-        AddField(settings, "Base URL", ValueBox(BaseUrl), urlCopy);
-        AddField(settings, "本機端口", ValueBox("8787（只限這台電腦）"), null);
+        AddField(fields, "Base URL", ValueBox(BaseUrl), urlCopy);
+        AddField(fields, "本機端口", ValueBox("8787（只限這台電腦）"), null);
 
         modelBox = ValueBox("啟動後顯示");
         copyModel = ActionButton("複製模型", Color.White, Blue);
         copyModel.Click += delegate { CopyValue(defaultModel, "已複製模型名稱。"); };
-        AddField(settings, "Model", modelBox, copyModel);
+        AddField(fields, "Model", modelBox, copyModel);
 
         keyBox = ValueBox("首次啟動時產生");
         copyKey = ActionButton("複製金鑰", Color.White, Blue);
         copyKey.Click += delegate { CopyKey(); };
-        AddField(settings, "API Key", keyBox, copyKey);
+        AddField(fields, "API Key", keyBox, copyKey);
+        Add(settings, fields, 7);
 
         openFolder = new LinkLabel {
             Text = "開啟金鑰資料夾",
@@ -242,36 +255,28 @@ internal sealed class ProxyWindow : Form
         };
     }
 
-    private void AddField(TableLayoutPanel panel, string name, TextBox value, Button button)
+    private void AddField(TableLayoutPanel fields, string name, TextBox value, Button button)
     {
-        var row = new TableLayoutPanel {
-            ColumnCount = 3, RowCount = 1, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-        };
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 93));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        row.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 98));
-        row.RowStyles.Add(new RowStyle(SizeType.Absolute, 33));
+        int row = fields.RowCount++;
+        fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var label = TextLabel(name, 10, true, Ink);
         label.Anchor = AnchorStyles.Left;
-        label.Margin = Padding.Empty;
+        label.Margin = new Padding(0, 3, 12, 3);
         value.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-        value.Margin = new Padding(0, 0, 8, 0);
+        value.Margin = new Padding(0, 4, 8, 4);
         value.AccessibleName = name;
-        row.Controls.Add(label, 0, 0);
-        row.Controls.Add(value, 1, 0);
+        fields.Controls.Add(label, 0, row);
+        fields.Controls.Add(value, 1, row);
         if (button != null)
         {
-            button.AutoSize = false;
-            button.Margin = Padding.Empty;
-            button.Dock = DockStyle.Fill;
-            row.Controls.Add(button, 2, 0);
+            button.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+            button.Margin = new Padding(0, 3, 0, 3);
+            fields.Controls.Add(button, 2, row);
         }
         else
         {
-            row.SetColumnSpan(value, 2);
-            value.MinimumSize = new Size(0, 28);
+            fields.SetColumnSpan(value, 2);
         }
-        Add(panel, row, 7);
     }
 
     private void UpdateButtons()
@@ -319,7 +324,6 @@ internal sealed class ProxyWindow : Form
         };
         info.EnvironmentVariables.Remove("NODE_OPTIONS");
         info.EnvironmentVariables.Remove("NODE_USE_ENV_PROXY");
-        info.EnvironmentVariables.Remove("DUMATE_USER_DATA_DIR");
 
         var process = new Process { StartInfo = info, EnableRaisingEvents = true };
         process.OutputDataReceived += delegate(object sender, DataReceivedEventArgs e) {
@@ -353,6 +357,8 @@ internal sealed class ProxyWindow : Form
         public string type { get; set; }
         public string message { get; set; }
         public string model { get; set; }
+        public string code { get; set; }
+        public string catalogSource { get; set; }
         public bool connected { get; set; }
     }
 
@@ -371,20 +377,30 @@ internal sealed class ProxyWindow : Form
                 break;
             case "ready":
                 defaultModel = update.model;
+                builtinCatalog = update.catalogSource == "builtin";
                 modelBox.Text = defaultModel ?? "請在客戶端選擇";
-                SetStatus("代理已就緒", "可以把下方的網址、金鑰和模型填到這台電腦的客戶端。", Green);
+                ShowReady();
                 break;
             case "desktop-connection":
                 if (update.connected)
-                    SetStatus("代理已就緒", "DuMate 連線已恢復，可以繼續使用。", Green);
+                    ShowReady();
                 else
                     SetStatus("DuMate 未連線", "請開啟 DuMate 並重新登入。若切換了帳號，請先停止，再啟動代理。", Red);
                 break;
             case "error":
                 lastError = update.message;
+                if (!String.IsNullOrWhiteSpace(update.code))
+                    lastError += Environment.NewLine + "診斷代碼  " + update.code;
                 SetStatus("啟動失敗", lastError, Red);
                 break;
         }
+    }
+
+    private void ShowReady()
+    {
+        SetStatus("代理已就緒", builtinCatalog
+            ? "桌面模型資料不完整，目前使用內建清單。各模型仍以帳號實際可用為準。"
+            : "可以把下方的網址、金鑰和模型填到這台電腦的客戶端。", Green);
     }
 
     private void StopProxy()
@@ -433,7 +449,7 @@ internal sealed class ProxyWindow : Form
         else if (lastError != null)
             SetStatus("啟動失敗", lastError, Red);
         else
-            SetStatus("代理已結束", "如果仍要使用，請再按啟動代理。", Red);
+            SetStatus("代理已結束", "如果仍要使用，請再按啟動代理。" + Environment.NewLine + "診斷代碼  BACKEND_EXIT", Red);
     }
 
     private void CopyKey()
