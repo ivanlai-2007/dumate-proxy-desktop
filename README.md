@@ -4,11 +4,17 @@
 
 ### 有帮助欢迎点个Star！
 
-[下載 Windows 圖形版](https://github.com/ivanlai-2007/dumate-proxy-desktop/releases/latest)
+[下載 Windows 圖形版](https://github.com/ivanlai-2007/dumate-proxy-desktop/releases/latest) · [v1.0.4 發行說明](https://github.com/ivanlai-2007/dumate-proxy-desktop/releases/tag/v1.0.4)
 
 [English guide](windows/Start%20Here.txt) · [简体中文说明](windows/开始使用.txt) · [繁體中文說明](windows/開始使用.txt)
 
 ![Windows 控制面板，顯示代理狀態、本機連線設定與啟停按鈕](docs/windows-preview.png)
+
+## v1.0.4
+
+- 客戶端在等待回覆或接收 SSE 時斷線，代理會取消與 DuMate 桌面閘道之間的請求。報表把取消與上游逾時分開記錄。
+- Windows 面板提供英文、簡體中文和繁體中文的「複製診斷」與「模型分析」。
+- macOS 和 Windows 都會記錄本機模型用量。報表依模型比較請求量、效能、錯誤和上游回報的 Token。
 
 ## Windows 10／11 x64
 
@@ -43,7 +49,9 @@ GitHub 提供的 Windows 控制面板目前沒有 Authenticode 發行者簽章�
 node start-proxy.mjs --console
 ```
 
-終端機會顯示 API 位址、金鑰位置和目前的預設模型。要停止代理，在同一視窗按 **Control+C**。
+終端機會顯示 API 位址、金鑰位置和目前的預設模型。要停止代理，在同一視窗按 **Control+C**。更新時先停止舊版代理，再以同一個 macOS 帳號啟動新版。使用同一個本機金鑰檔即可保留客戶端設定。
+
+若已經搭配 Cloudflare Tunnel，更新後可用已設定的客戶端測試公網 `/v1/models` 與串流聊天。用同一個 Bearer API Key 驗證 `/healthz` 的 `login` 為 `ok`。未帶金鑰的請求應回 HTTP 401。
 
 ## 客戶端設定
 
@@ -63,15 +71,15 @@ Windows 原位置不可用時，面板會嘗試 `%LOCALAPPDATA%\DuMate Proxy Des
 
 ## 模型用量分析
 
-Windows 面板點 **模型分析**，用預設瀏覽器開啟本機報表。macOS 可在專案根目錄執行 `node analytics/report.mjs`。報表是當下的快照，重新開啟即可查看新的資料。可依時間、JSON／SSE 或模型查看請求量、錯誤率、P95 延遲、首段可見輸出的等待時間和輸出速度。
+Windows 面板點 **模型分析**，用預設瀏覽器開啟本機報表。macOS 可在專案根目錄執行 `node analytics/report.mjs`。報表是當下的快照，重新開啟即可查看新的資料。可依時間及 JSON／SSE 篩選，並點模型查看明細。比較圖可按請求量、已回報 Token、P95 延遲、輸出速度或錯誤率排序。首段輸出以串流第一次收到可見文字為準，輸出速度用整輪耗時和上游回報的輸出 Token 計算。
 
-代理最多保留最近 500 筆已辨識模型的聊天請求。客戶端中途斷線會取消上游請求，並獨立計為取消。Token 統計使用上游回報的 `usage`，沒有回報時顯示「—」。快取是輸入的一部分，推理是輸出的一部分，已包含在總量內。報表不估算費用。資料記錄在主要本機資料夾內，檔名為 `usage-history.json`。Windows 使用 `%LOCALAPPDATA%\DuMate Proxy`，macOS 使用 `~/Library/Application Support/DuMate Proxy Desktop`。資料夾無法寫入時，這次執行的紀錄只保存在記憶體中。
+代理最多保留最近 500 筆已辨識模型的聊天請求。客戶端中途斷線會取消上游請求，並獨立計為取消。Token 統計使用上游回報的 `usage`，沒有回報時顯示「—」。跨模型比較時可先看用量樣本欄，確認有多少請求提供了計數。若上游支援，可在 SSE 請求加入 `"stream_options": {"include_usage": true}` 取得用量。快取是輸入的一部分，推理是輸出的一部分，已包含在總量內。報表不估算費用。資料記錄在主要本機資料夾內，檔名為 `usage-history.json`。Windows 使用 `%LOCALAPPDATA%\DuMate Proxy`，macOS 使用 `~/Library/Application Support/DuMate Proxy Desktop`。資料夾無法寫入時，這次執行的紀錄只保存在記憶體中。
 
 ## 使用範圍
 
 - DuMate 需要保持開啟、登入，帳號的模型可用性和額度仍適用。Windows 圖形版已以模擬桌面閘道驗證；實際校園帳號的 Windows 相容性依該版 DuMate 為準。
 - 目前的轉接方式需要 DuMate 產生 `QianfanPersonalQuota` 模型設定，以及位於 `127.0.0.1` 的桌面閘道。切換 DuMate 帳號後，請重啟代理以載入新模型清單。
-- 基本部署只供同一台電腦使用。自行搭配 Cloudflare Tunnel 時，請先在本機確認 API Key 驗證，再依官方文件為自己的主機名配置入口。[Cloudflare Tunnel 設定文件](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/configuration-file/)
+- 基本部署只供同一台電腦使用。自行搭配 Cloudflare Tunnel 時，請先在本機確認 Bearer API Key 驗證，再把自己的子網域指向 `http://127.0.0.1:8787`。代理仍應保留在 loopback 上。[Cloudflare Tunnel 設定文件](https://developers.cloudflare.com/cloudflare-one/networks/connectors/cloudflare-tunnel/do-more-with-tunnels/local-management/configuration-file/)
 
 ## 從原始碼建置
 
