@@ -20,7 +20,7 @@
 
 ### Windows 啟動問題
 
-「啟動失敗」下方會顯示診斷代碼。回報時只需附上版本、顯示縮放比例和代碼。
+「啟動失敗」下方會顯示診斷代碼。按 **複製診斷** 可複製目前介面語言的版本、代理狀態、錯誤代碼及最近 8 筆請求的摘要。摘要包含模型、請求 ID、HTTP 狀態、結果和耗時，沒有金鑰、登入憑證、提示詞或回覆。
 
 | 診斷代碼 | 處理方式 |
 | --- | --- |
@@ -61,6 +61,12 @@ Windows 原位置不可用時，面板會嘗試 `%LOCALAPPDATA%\DuMate Proxy Des
 
 可用的主要端點是 `GET /healthz`、`GET /v1/models` 和 `POST /v1/chat/completions`。聊天可用 `stream: true` 取得 SSE 串流。各端點用同一組本機 API Key。
 
+## 模型用量分析
+
+Windows 面板點 **模型分析**，用預設瀏覽器開啟本機報表。macOS 可在專案根目錄執行 `node analytics/report.mjs`。報表是當下的快照，重新開啟即可查看新的資料。可依時間、JSON／SSE 或模型查看請求量、錯誤率、P95 延遲、首段可見輸出的等待時間和輸出速度。
+
+代理最多保留最近 500 筆已辨識模型的聊天請求。客戶端中途斷線會取消上游請求，並獨立計為取消。Token 統計使用上游回報的 `usage`，沒有回報時顯示「—」。快取是輸入的一部分，推理是輸出的一部分，已包含在總量內。報表不估算費用。資料記錄在主要本機資料夾內，檔名為 `usage-history.json`。Windows 使用 `%LOCALAPPDATA%\DuMate Proxy`，macOS 使用 `~/Library/Application Support/DuMate Proxy Desktop`。資料夾無法寫入時，這次執行的紀錄只保存在記憶體中。
+
 ## 使用範圍
 
 - DuMate 需要保持開啟、登入，帳號的模型可用性和額度仍適用。Windows 圖形版已以模擬桌面閘道驗證；實際校園帳號的 Windows 相容性依該版 DuMate 為準。
@@ -69,7 +75,7 @@ Windows 原位置不可用時，面板會嘗試 `%LOCALAPPDATA%\DuMate Proxy Des
 
 ## 從原始碼建置
 
-核心沒有 npm 依賴。執行 `npm run check` 可檢查語法。
+核心沒有 npm 依賴。執行 `npm run check` 可檢查語法，`npm test` 可驗證取消和用量記錄。
 
 Windows 圖形版使用 WinForms。建置機需有 Windows x64、內建 .NET Framework 4.x，以及允許執行本機建置腳本的 PowerShell。在專案根目錄執行下列指令。
 

@@ -37,3 +37,6 @@ Model = 在面板按「複製模型」，再貼到客戶端的 Model 欄。
 原始專案與授權 https://github.com/EFate/dumate-proxy
 原始專案版本 431b0b8c5b02331dc9ae1af2507f402c553e3f9b
 Node.js Windows x64 來源 https://nodejs.org/dist/v24.24.0/
+
+診斷與模型用量
+點「複製診斷」可複製版本、代理狀態和最近 8 筆請求的摘要，裡面沒有 API Key、登入憑證、提示詞或回覆。點「模型分析」可比較各模型的請求量、延遲、取消、錯誤和 Token。報表是本機快照，有新請求後重新開啟即可更新。Token 只在上游回報時統計。本機最多保留最近 500 筆已辨識模型的請求。

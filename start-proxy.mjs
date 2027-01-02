@@ -16,6 +16,7 @@ import { loadConfig } from "./app/src/config.mjs";
 import { GatewayError, normalizeReasoningBody } from "./app/src/gateway.mjs";
 import { desktopUserDataDir } from "./app/src/paths.mjs";
 import { _internal } from "./app/src/server.mjs";
+import { createHistory, createRequestLifecycle, markModel, observeChatResponse } from "./analytics/requests.mjs";
 
 const desktopDir = desktopUserDataDir();
 const providerRoot = join(desktopDir, "qianfan_desk_xdg");
@@ -48,6 +49,7 @@ if (consoleMode) {
 }
 
 function status(type, details = {}) {
+  if (consoleMode && (type.startsWith("usage-") || type === "request-summary")) return;
   if (!consoleMode) {
     console.log(JSON.stringify({ type, ...details }));
     return;
@@ -59,6 +61,7 @@ function status(type, details = {}) {
     console.log("API Key   " + keyPath);
     console.log("預設模型  " + (details.model ?? "由客戶端選擇"));
     if (details.catalogSource === "builtin") console.log("桌面版的模型資料不完整，暫用內建清單。");
+    console.log("模型分析  node analytics/report.mjs");
     console.log("按 Control-C 停止代理。");
   } else if (type === "desktop-connection") {
     console.log(details.connected ? "DuMate 連線已恢復。" : "DuMate 未連線，請確認桌面版仍開啟並登入。");
@@ -250,7 +253,7 @@ async function localProxyKey() {
   throw new StartupError("KEY_FORMAT", "api-key.txt 格式有誤。請先備份舊檔，再重新啟動，以產生新金鑰。");
 }
 
-function requestDesktop(desktop, body, signal) {
+function requestDesktop(desktop, body, signal, context) {
   return new Promise((resolve, reject) => {
     // Use a dedicated loopback connection even when a system HTTP proxy is configured.
     const request = httpRequest({
@@ -269,11 +272,13 @@ function requestDesktop(desktop, body, signal) {
       signal,
     }, incoming => {
       const status = incoming.statusCode;
+      if (context) context.upstreamHttp = status;
       if (status < 200 || status >= 300 || status === 204 || status === 205) {
         incoming.destroy();
         reject(new GatewayError({
           status: status >= 400 && status < 600 ? status : 502,
-          code: "desktop_gateway_error",
+          code: status === 401 || status === 403 ? "upstream_auth" :
+            status === 429 ? "upstream_rate_limited" : "upstream_http_error",
           message: "The DuMate desktop gateway returned HTTP " + status + ".",
         }));
         return;
@@ -289,7 +294,7 @@ function requestDesktop(desktop, body, signal) {
   });
 }
 
-function createDesktopGateway(profileId, config) {
+function createDesktopGateway(profileId, config, lifecycle) {
   function activeGateway() {
     try {
       const desktop = readDesktopGateway();
@@ -310,17 +315,31 @@ function createDesktopGateway(profileId, config) {
   }
 
   async function chat(body, { signal } = {}) {
-    const desktop = activeGateway();
-    const raw = normalizeReasoningBody(typeof body === "string" ? body : JSON.stringify(body));
+    const context = lifecycle.current();
+    markModel(context, body);
+    const deadline = signal ?? AbortSignal.timeout(config.requestTimeoutMs);
+    if (context) context.deadline = deadline;
+    const upstreamSignal = context ? AbortSignal.any([context.controller.signal, deadline]) : deadline;
     try {
-      return await requestDesktop(desktop, raw, signal ?? AbortSignal.timeout(config.requestTimeoutMs));
+      upstreamSignal.throwIfAborted();
+      const desktop = activeGateway();
+      const raw = normalizeReasoningBody(typeof body === "string" ? body : JSON.stringify(body));
+      const response = await requestDesktop(desktop, raw, upstreamSignal, context);
+      return observeChatResponse(response, context);
     } catch (error) {
-      if (error instanceof GatewayError) throw error;
-      throw new GatewayError({
-        status: 502,
-        code: "desktop_gateway_unreachable",
-        message: "Could not reach the DuMate desktop gateway.",
-      });
+      let failure = error;
+      if (context?.controller.signal.aborted) {
+        failure = new GatewayError({ status: 499, code: "client_cancelled", message: "Client disconnected." });
+      } else if (deadline.aborted && deadline.reason?.name === "TimeoutError") {
+        failure = new GatewayError({ status: 504, code: "upstream_timeout", message: "DuMate desktop gateway timed out." });
+      } else if (!(error instanceof GatewayError)) {
+        failure = new GatewayError({
+          status: 502, code: "desktop_gateway_unreachable",
+          message: "Could not reach the DuMate desktop gateway.",
+        });
+      }
+      if (context && !context.finalized) context.error = failure.code;
+      throw failure;
     }
   }
 
@@ -363,9 +382,15 @@ async function main() {
     DUMATE_PORT: "8787",
     DUMATE_PROXY_API_KEY: suppliedKey ?? await localProxyKey(),
     DUMATE_STATE_DIR: localData,
+    DUMATE_TIMEOUT_MS: process.env.DUMATE_TIMEOUT_MS,
     DUMATE_LOG_LEVEL: "silent",
   });
-  const gateway = createDesktopGateway(desktop.profileId, config);
+  const history = createHistory(join(localData, "usage-history.json"), {
+    onRecord: record => status("request-summary", { record }),
+    onStorageError: () => status("usage-memory"),
+  });
+  const lifecycle = createRequestLifecycle(history);
+  const gateway = createDesktopGateway(desktop.profileId, config, lifecycle);
   const auth = { cookieHeader: gateway.checkConnection };
   const server = _internal.createProxyServer({ config, auth, gateway, catalog });
   const [handleRequest] = server.listeners("request");
@@ -383,14 +408,14 @@ async function main() {
       _internal.sendJson(reply, 404, { error: { type: "invalid_request_error", message: "Unknown route." } });
       return;
     }
-    handleRequest(request, reply);
+    lifecycle.handle(request, reply, path === "/v1/chat/completions", () => handleRequest(request, reply));
   });
 
   let healthTimer;
   signal.addEventListener("abort", () => {
     clearInterval(healthTimer);
     desktopAgent.destroy();
-    server.close(() => process.exit(0));
+    server.close(() => history.flush().finally(() => process.exit(0)));
     server.closeAllConnections();
     setTimeout(() => process.exit(0), 1200).unref();
   }, { once: true });
@@ -406,6 +431,7 @@ async function main() {
   });
   server.listen(config.port, config.host, () => {
     if (signal.aborted) return;
+    status("usage-history", { records: history.snapshot() });
     status("ready", { model: catalog.defaultChatModel, port: config.port, catalogSource: catalog.source });
     let connected = true;
     healthTimer = setInterval(async () => {

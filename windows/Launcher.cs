@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -16,7 +17,7 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("DuMate Proxy")]
 [assembly: System.Reflection.AssemblyDescription("Local control panel for DuMate Proxy")]
 [assembly: System.Reflection.AssemblyProduct("DuMate Proxy for Windows")]
-[assembly: System.Reflection.AssemblyVersion("1.0.3.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.4.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 internal static class Launcher
@@ -80,6 +81,10 @@ internal sealed class ProxyWindow : Form
     private readonly Dictionary<Control, string> accessible = new Dictionary<Control, string>();
     private readonly JavaScriptSerializer messages = new JavaScriptSerializer();
     private readonly WindowsKeyStore windowsKeys = new WindowsKeyStore("DuMateProxyDesktop.LocalApiKey");
+    private readonly List<RequestSummary> requestHistory = new List<RequestSummary>();
+    private readonly string reportName = "DuMate-models-" + Guid.NewGuid().ToString("N") + ".html";
+    private const int HistoryLimit = 500;
+    private bool usageInMemory;
 
     private Process worker;
     private string proxyKey;
@@ -158,7 +163,15 @@ internal sealed class ProxyWindow : Form
         stopButton.Click += delegate { StopProxy(); };
         controls.Controls.Add(startButton);
         controls.Controls.Add(stopButton);
-        Add(statusCard, controls, 0);
+        Add(statusCard, controls, 5);
+        var tools = new FlowLayoutPanel { AutoSize = true, WrapContents = true };
+        var diagnostics = ActionButton("copyDiagnostic", Color.White, Blue);
+        diagnostics.Click += delegate { CopyDiagnostic(); };
+        tools.Controls.Add(diagnostics);
+        var analytics = ActionButton("openAnalytics", Color.White, Blue);
+        analytics.Click += delegate { OpenAnalytics(); };
+        tools.Controls.Add(analytics);
+        Add(statusCard, tools, 0);
         Add(page, statusCard, 14);
         LimitWrap(statusCard, detailLabel, 34);
 
@@ -418,6 +431,7 @@ internal sealed class ProxyWindow : Form
 
         lastError = null;
         stopping = false;
+        usageInMemory = false;
         PrepareProxyKey();
         var info = new ProcessStartInfo(executable, "\"" + script + "\" --managed-key") {
             WorkingDirectory = packageRoot,
@@ -481,16 +495,58 @@ internal sealed class ProxyWindow : Form
         public string code { get; set; }
         public string catalogSource { get; set; }
         public bool connected { get; set; }
+        public RequestSummary record { get; set; }
+        public RequestSummary[] records { get; set; }
+    }
+
+    public sealed class RequestSummary
+    {
+        public string id { get; set; }
+        public string at { get; set; }
+        public string model { get; set; }
+        public bool streaming { get; set; }
+        public int? status { get; set; }
+        public int? upstreamHttp { get; set; }
+        public string outcome { get; set; }
+        public long? durationMs { get; set; }
+        public long? firstOutputMs { get; set; }
+        public bool? doneMarker { get; set; }
+        public TokenUsage usage { get; set; }
+    }
+
+    public sealed class TokenUsage
+    {
+        public long? input { get; set; }
+        public long? output { get; set; }
+        public long? total { get; set; }
+        public long? cached { get; set; }
+        public long? reasoning { get; set; }
     }
 
     private void ReadStatus(Process process, string line)
     {
-        if (process != worker || stopping) return;
+        if (process != worker) return;
         WorkerStatus update;
         try { update = messages.Deserialize<WorkerStatus>(line); }
         catch (ArgumentException) { return; }
         catch (InvalidOperationException) { return; }
         if (update == null) return;
+        if (update.type == "usage-history" && update.records != null)
+        {
+            foreach (var record in update.records) AddRecord(record);
+            return;
+        }
+        if (update.type == "request-summary")
+        {
+            AddRecord(update.record);
+            return;
+        }
+        if (update.type == "usage-memory")
+        {
+            usageInMemory = true;
+            return;
+        }
+        if (stopping) return;
         switch (update.type)
         {
             case "waiting":
@@ -512,6 +568,44 @@ internal sealed class ProxyWindow : Form
                 SetStatus("startFailed", ErrorDetail(lastError, "error.PROXY_START"), Red, lastError);
                 break;
         }
+    }
+
+    private void AddRecord(RequestSummary record)
+    {
+        if (record == null || String.IsNullOrEmpty(record.id) || requestHistory.Any(item => item.id == record.id)) return;
+        requestHistory.Add(record);
+        if (requestHistory.Count > HistoryLimit) requestHistory.RemoveAt(0);
+    }
+
+    private void CopyDiagnostic()
+    {
+        var text = new StringBuilder();
+        text.AppendLine("DuMate Proxy " + typeof(ProxyWindow).Assembly.GetName().Version);
+        text.AppendLine(String.Format(T("diagnosticState"), T(statusTitle), statusCode ?? "—"));
+        text.AppendLine(T("diagnosticRequests"));
+        foreach (var entry in requestHistory.OrderByDescending(row => row.at, StringComparer.Ordinal).Take(8))
+        {
+            text.AppendLine(String.Format(T("diagnosticEntry"), entry.at, entry.id, entry.model,
+                entry.status, entry.outcome, entry.firstOutputMs, entry.durationMs));
+        }
+        CopyValue(text.ToString(), "copiedDiagnostic");
+    }
+
+    private void OpenAnalytics()
+    {
+        try
+        {
+            string template = File.ReadAllText(Path.Combine(packageRoot, "analytics", "dashboard.html"), Encoding.UTF8);
+            string lang = new[] { "en", "zh-Hans", "zh-Hant" }[language];
+            string data = messages.Serialize(new { lang = lang, memory = usageInMemory, records = requestHistory })
+                .Replace("<", "\\u003c");
+            string path = Path.Combine(Path.GetTempPath(), reportName);
+            File.WriteAllText(path, template.Replace("__DUMATE_REPORT_DATA__", data), new UTF8Encoding(false));
+            Process.Start(path);
+        }
+        catch (IOException) { ShowFeedback("analyticsError"); }
+        catch (UnauthorizedAccessException) { ShowFeedback("analyticsError"); }
+        catch (Win32Exception) { ShowFeedback("analyticsError"); }
     }
 
     private void ShowReady()

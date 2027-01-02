@@ -348,5 +348,40 @@
     "The proxy encountered an error during startup. Share the diagnostic code below.",
     "代理初始化时发生错误。请提供下方的诊断代码。",
     "代理初始化時發生錯誤。請提供下方的診斷代碼。"
+  ],
+  "copyDiagnostic": [
+    "Copy diagnostics",
+    "复制诊断",
+    "複製診斷"
+  ],
+  "openAnalytics": [
+    "Model analytics",
+    "模型分析",
+    "模型分析"
+  ],
+  "copiedDiagnostic": [
+    "Diagnostics copied. Share this summary when reporting a problem.",
+    "诊断已复制，可用来反馈问题。",
+    "診斷已複製，可用來回報問題。"
+  ],
+  "diagnosticState": [
+    "State: {0} · Code: {1}",
+    "状态：{0} · 代码：{1}",
+    "狀態：{0} · 代碼：{1}"
+  ],
+  "diagnosticRequests": [
+    "Recent chat requests (first output and duration in ms)",
+    "最近的聊天请求（首段输出和总耗时均为毫秒）",
+    "最近的聊天請求（首段輸出和總耗時均為毫秒）"
+  ],
+  "diagnosticEntry": [
+    "{0} · {1} · {2} · HTTP {3} · {4} · first {5} · total {6}",
+    "{0} · {1} · {2} · HTTP {3} · {4} · 首段 {5} · 总耗时 {6}",
+    "{0} · {1} · {2} · HTTP {3} · {4} · 首段 {5} · 總耗時 {6}"
+  ],
+  "analyticsError": [
+    "Could not open the analytics report. Extract the full ZIP and check the temporary folder.",
+    "无法打开分析报告。请完整解压 ZIP 并检查临时文件夹。",
+    "無法開啟分析報告。請完整解壓 ZIP 並檢查暫存資料夾。"
   ]
 }

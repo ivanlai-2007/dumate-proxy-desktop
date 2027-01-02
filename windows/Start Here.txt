@@ -30,3 +30,6 @@ software policy if SmartScreen shows an unknown publisher. The GitHub release
 lists a SHA-256 checksum for the ZIP.
 
 Source: https://github.com/ivanlai-2007/dumate-proxy-desktop
+
+Diagnostics and model usage
+Click Copy diagnostics for the version, current proxy status and up to eight recent requests. The text contains no API key, sign-in credentials, prompt or response text. Click Model analytics to compare requests, latency, cancellations, errors and reported tokens by model. The report is a local snapshot. Open it again to see new requests. Counts are available when the upstream returns usage. Up to 500 recent model requests are kept locally.
