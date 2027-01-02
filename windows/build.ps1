@@ -40,7 +40,7 @@ try {
     Copy-Item -LiteralPath (Join-Path $unpackedNode "$nodeName\LICENSE") -Destination (Join-Path $runtime 'LICENSE.txt')
     Copy-Item -Recurse -LiteralPath (Join-Path $SourceRoot 'app') -Destination $package
     Copy-Item -Recurse -LiteralPath (Join-Path $SourceRoot 'analytics') -Destination $package
-    foreach ($item in @('start-proxy.mjs', 'LICENSE', 'THIRD_PARTY_NOTICES.md')) {
+    foreach ($item in @('start-proxy.mjs', 'LICENSE', 'NOTICE', 'THIRD_PARTY_NOTICES.md')) {
         Copy-Item -LiteralPath (Join-Path $SourceRoot $item) -Destination $package
     }
     Get-ChildItem -LiteralPath $windows -Filter '*.txt' -File | Copy-Item -Destination $package

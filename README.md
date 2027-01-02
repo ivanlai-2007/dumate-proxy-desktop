@@ -93,4 +93,6 @@ Windows 圖形版使用 WinForms。建置機需有 Windows x64、內建 .NET Fra
 
 腳本驗證官方 Node.js ZIP 的 SHA-256、編譯圖形介面，並把可攜包放到 `dist/`。若已經下載該版本的 Node.js ZIP，可用 `-NodeArchive` 指定其路徑。
 
-新增的桌面程式和部署腳本使用 [MITNC-1.0](LICENSE)。上游代理保留 [原來的 MIT 授權](app/LICENSE)，Windows 可攜包也附上 Node.js 授權。[第三方授權與來源](THIRD_PARTY_NOTICES.md)
+## 授權
+
+本專案原創程式使用 [Apache License 2.0](LICENSE)，版權聲明見 [NOTICE](NOTICE)。上游代理保留 [原有的 MIT 授權](app/LICENSE)，Windows 可攜包也附上 Node.js 授權。[第三方授權與來源](THIRD_PARTY_NOTICES.md)
