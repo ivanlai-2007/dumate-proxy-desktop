@@ -52,13 +52,15 @@ try {
     $code = Join-Path $windows 'Launcher.cs'
     $keyStoreCode = Join-Path $windows 'WindowsKeyStore.cs'
     $uiLanguageCode = Join-Path $windows 'UiLanguage.cs'
+    $updaterCode = Join-Path $windows 'WindowsUpdater.cs'
     $strings = Join-Path $windows 'strings.json'
     $arguments = @(
         '/nologo', '/target:winexe', '/platform:anycpu', '/optimize+', '/codepage:65001',
         '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll',
-        '/reference:System.Web.Extensions.dll',
+        '/reference:System.Web.Extensions.dll', '/reference:System.Net.Http.dll',
+        '/reference:System.IO.Compression.dll',
         "/win32manifest:$manifest", "/win32icon:$icon", "/out:$executable",
-        "/resource:$strings,DuMateProxyDesktop.Strings", $code, $keyStoreCode, $uiLanguageCode
+        "/resource:$strings,DuMateProxyDesktop.Strings", $code, $keyStoreCode, $uiLanguageCode, $updaterCode
     )
     & $compiler @arguments
     if ($LASTEXITCODE -ne 0) { throw 'Unable to compile the Windows control panel.' }

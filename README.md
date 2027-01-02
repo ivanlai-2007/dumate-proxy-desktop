@@ -4,11 +4,15 @@
 
 ### 有帮助欢迎点个Star！
 
-[下載 Windows 圖形版](https://github.com/ivanlai-2007/dumate-proxy-desktop/releases/latest) · [v1.0.4 發行說明](https://github.com/ivanlai-2007/dumate-proxy-desktop/releases/tag/v1.0.4)
+[下載 Windows 圖形版](https://github.com/ivanlai-2007/dumate-proxy-desktop/releases/latest) · [v1.0.5 發行說明](https://github.com/ivanlai-2007/dumate-proxy-desktop/releases/tag/v1.0.5)
 
 [English guide](windows/Start%20Here.txt) · [简体中文说明](windows/开始使用.txt) · [繁體中文說明](windows/開始使用.txt)
 
 ![Windows 控制面板，顯示代理狀態、本機連線設定與啟停按鈕](docs/windows-preview.png)
+
+## v1.0.5
+
+Windows 面板可檢查 GitHub 正式版並在確認後安裝更新。檢查、下載和安裝提示提供英文、簡體中文和繁體中文。
 
 ## v1.0.4
 
@@ -23,6 +27,12 @@
 3. 等畫面顯示「代理已就緒」。在同一台電腦的 AI 客戶端選 **OpenAI Compatible** 和 **Chat Completions**，用面板上的按鈕複製網址、模型名及 API Key。
 
 按右上角 **×** 會收進工作列的系統匣，代理會繼續運行。點右下角藍色圖示可回到面板，按 **停止代理** 即可停止。也可對圖示按右鍵停止，或選 **結束工具** 同時停止代理並離開。Windows 包內附 Node.js。控制面板依 Windows 顯示語言選擇預設介面，也可切換英文、簡體中文與繁體中文。
+
+### Windows 更新
+
+在 Windows 面板按 **檢查更新**。若 GitHub 有更新的正式版本，畫面會列出目前版本和最新版本。確認後，程式會下載 Windows x64 ZIP、比對 GitHub 回報的 SHA-256，再重新開啟面板。代理只在切換版本時短暫中斷。
+
+從 v1.0.4 或更早版本升級，請先手動下載並完整解壓 v1.0.5。v1.0.5 起可沿用同一個 `DuMate Proxy.exe` 或捷徑啟動。更新的版本放在 `%LOCALAPPDATA%\DuMate Proxy Desktop\updates`，已保存的 API Key、介面語言及請求紀錄繼續使用。
 
 ### Windows 啟動問題
 
@@ -95,4 +105,4 @@ Windows 圖形版使用 WinForms。建置機需有 Windows x64、內建 .NET Fra
 
 ## 授權
 
-本專案原創程式使用 [Apache License 2.0](LICENSE)，版權聲明見 [NOTICE](NOTICE)。上游代理保留 [原有的 MIT 授權](app/LICENSE)，Windows 可攜包也附上 Node.js 授權。[第三方授權與來源](THIRD_PARTY_NOTICES.md)
+本專案原創程式使用 [MIT 授權](LICENSE)，版權聲明見 [NOTICE](NOTICE)。上游代理保留 [原有的 MIT 授權](app/LICENSE)，Windows 可攜包也附上 Node.js 授權。[第三方授權與來源](THIRD_PARTY_NOTICES.md)

@@ -383,5 +383,75 @@
     "Could not open the analytics report. Extract the full ZIP and check the temporary folder.",
     "无法打开分析报告。请完整解压 ZIP 并检查临时文件夹。",
     "無法開啟分析報告。請完整解壓 ZIP 並檢查暫存資料夾。"
+  ],
+  "checkUpdate": [
+    "Check for updates",
+    "检查更新",
+    "檢查更新"
+  ],
+  "updateCurrent": [
+    "Version v{0}",
+    "版本 v{0}",
+    "版本 v{0}"
+  ],
+  "updateChecking": [
+    "v{0} · Checking GitHub…",
+    "v{0} · 正在检查 GitHub…",
+    "v{0} · 正在檢查 GitHub…"
+  ],
+  "updateLatest": [
+    "v{0} · Up to date",
+    "v{0} · 已是最新版",
+    "v{0} · 已是最新版"
+  ],
+  "updateAvailable": [
+    "v{0} · Update v{1} available",
+    "v{0} · 可更新至 v{1}",
+    "v{0} · 可更新至 v{1}"
+  ],
+  "updateConfirm": [
+    "Update from v{0} to v{1}?\n\nDuMate Proxy will download and verify the package, then briefly stop the proxy and reopen the control panel.",
+    "要从 v{0} 更新至 v{1} 吗？\n\n程序会下载并校验更新包，短暂停止代理，然后重新打开控制面板。",
+    "要從 v{0} 更新至 v{1} 嗎？\n\n程式會下載並驗證更新包，短暫停止代理，然後重新開啟控制面板。"
+  ],
+  "updateDownloading": [
+    "Downloading and verifying v{1}…",
+    "正在下载并校验 v{1}…",
+    "正在下載並驗證 v{1}…"
+  ],
+  "updateRestarting": [
+    "Reopening as v{1}…",
+    "正在重新打开 v{1}…",
+    "正在重新開啟 v{1}…"
+  ],
+  "updateInstalled": [
+    "Updated to v{0}",
+    "已更新至 v{0}",
+    "已更新至 v{0}"
+  ],
+  "updateCheckError": [
+    "Could not check GitHub. Check the connection or try again later.",
+    "无法查询 GitHub。请检查网络或稍后再试。",
+    "無法查詢 GitHub。請檢查網路或稍後再試。"
+  ],
+  "updateStageError": [
+    "Could not install the update. Try again or download the Windows ZIP from GitHub.",
+    "无法安装更新。请重试，或从 GitHub 下载 Windows ZIP。",
+    "無法安裝更新。請重試，或從 GitHub 下載 Windows ZIP。"
+  ],
+  "updateLaunchError": [
+    "Could not reopen DuMate Proxy. Open the original shortcut to start it again.",
+    "无法重新打开 DuMate Proxy。请使用原快捷方式启动。",
+    "無法重新開啟 DuMate Proxy。請使用原捷徑啟動。"
+  ],
+  "updateActivationError": [
+    "v{0} is running. The original shortcut could not be updated.",
+    "v{0} 正在运行，但无法更新原快捷方式。",
+    "v{0} 正在運行，原捷徑未能接到新版。"
+  ],
+  "updateSessionKey": [
+    "This session is using a temporary API Key. After restarting, copy the new key from the control panel.",
+    "现在使用的是本次运行密钥。重新启动后，请从控制面板复制新密钥。",
+    "目前使用的是本次執行金鑰。重新啟動後，請從控制面板複製新金鑰。"
   ]
 }

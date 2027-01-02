@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using System.Net.Http;
 using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
@@ -17,7 +18,7 @@ using System.Windows.Forms;
 [assembly: System.Reflection.AssemblyTitle("DuMate Proxy")]
 [assembly: System.Reflection.AssemblyDescription("Local control panel for DuMate Proxy")]
 [assembly: System.Reflection.AssemblyProduct("DuMate Proxy for Windows")]
-[assembly: System.Reflection.AssemblyVersion("1.0.4.0")]
+[assembly: System.Reflection.AssemblyVersion("1.0.5.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.8")]
 
 internal static class Launcher
@@ -31,8 +32,21 @@ internal static class Launcher
     private static extern bool PostMessage(IntPtr window, int message, IntPtr wParam, IntPtr lParam);
 
     [STAThread]
-    private static void Main()
+    private static void Main(string[] args)
     {
+        var updater = new WindowsUpdater(LocalAppData());
+        bool activate = args.Length == 1 && args[0] == "--activate-update";
+        if (args.Length == 0)
+        {
+            string installed = updater.FindInstalledUpdate(WindowsUpdater.Current);
+            if (installed != null)
+            {
+                try { WindowsUpdater.Launch(installed, false); return; }
+                catch (Win32Exception) {}
+            }
+        }
+
+        string next;
         bool first;
         using (var mutex = new Mutex(true, @"Local\DuMateProxy.ControlPanel", out first))
         {
@@ -43,9 +57,32 @@ internal static class Launcher
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new ProxyWindow(AppDomain.CurrentDomain.BaseDirectory));
+            using (var window = new ProxyWindow(AppDomain.CurrentDomain.BaseDirectory))
+            {
+                if (activate)
+                    window.Shown += delegate { window.ActivateUpdate(updater); };
+                Application.Run(window);
+                next = window.PendingUpdate;
+            }
+            mutex.ReleaseMutex();
+        }
+        if (next != null)
+        {
+            try { WindowsUpdater.Launch(next, true); }
+            catch (Win32Exception)
+            {
+                MessageBox.Show(UiLanguage.Text("updateLaunchError", UiLanguage.Default()), "DuMate Proxy",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
     }
+
+    internal static string LocalAppData()
+    {
+        string local = Environment.GetEnvironmentVariable("LOCALAPPDATA");
+        return String.IsNullOrEmpty(local) ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) : local;
+    }
+
 }
 
 internal sealed class ProxyWindow : Form
@@ -77,6 +114,12 @@ internal sealed class ProxyWindow : Form
     private readonly ToolStripMenuItem trayShow;
     private readonly ToolStripMenuItem trayExit;
     private readonly ComboBox languagePicker;
+    private readonly Button updateButton;
+    private readonly Label updateLabel;
+    private readonly CancellationTokenSource updateLifetime = new CancellationTokenSource();
+    private string updateMessage = "updateCurrent";
+    private string updateVersion;
+    internal string PendingUpdate { get; private set; }
     private readonly Dictionary<Control, string> translated = new Dictionary<Control, string>();
     private readonly Dictionary<Control, string> accessible = new Dictionary<Control, string>();
     private readonly JavaScriptSerializer messages = new JavaScriptSerializer();
@@ -106,9 +149,7 @@ internal sealed class ProxyWindow : Form
     internal ProxyWindow(string root)
     {
         packageRoot = root;
-        localData = Environment.GetEnvironmentVariable("LOCALAPPDATA");
-        if (String.IsNullOrEmpty(localData))
-            localData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        localData = Launcher.LocalAppData();
 
         Text = "DuMate Proxy";
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath) ?? SystemIcons.Application;
@@ -171,7 +212,13 @@ internal sealed class ProxyWindow : Form
         var analytics = ActionButton("openAnalytics", Color.White, Blue);
         analytics.Click += delegate { OpenAnalytics(); };
         tools.Controls.Add(analytics);
-        Add(statusCard, tools, 0);
+        updateButton = ActionButton("checkUpdate", Color.White, Blue);
+        updateButton.Click += async delegate { await CheckUpdateAsync(); };
+        tools.Controls.Add(updateButton);
+        Add(statusCard, tools, 3);
+        updateLabel = TextLabel("", 9, false, Muted);
+        Add(statusCard, updateLabel, 0);
+        LimitWrap(statusCard, updateLabel, 34);
         Add(page, statusCard, 14);
         LimitWrap(statusCard, detailLabel, 34);
 
@@ -239,6 +286,7 @@ internal sealed class ProxyWindow : Form
 
         FormClosing += WindowClosing;
         FormClosed += delegate {
+            updateLifetime.Cancel();
             tray.Visible = false;
             tray.Dispose();
             menu.Dispose();
@@ -355,6 +403,7 @@ internal sealed class ProxyWindow : Form
         trayStop.Text = T("stop");
         trayExit.Text = T("trayExit");
         feedbackLabel.Text = feedback == null ? "" : T(feedback);
+        RenderUpdate();
         RenderStatus();
     }
 
@@ -634,6 +683,12 @@ internal sealed class ProxyWindow : Form
                     if (process != worker) return;
                     stopping = false;
                     quitRequested = false;
+                    if (PendingUpdate != null)
+                    {
+                        PendingUpdate = null;
+                        updateButton.Enabled = true;
+                        SetUpdate("updateStageError");
+                    }
                     SetStatus("stopFailed", "stopFailedDetail", Red);
                 });
             }
@@ -780,6 +835,97 @@ internal sealed class ProxyWindow : Form
         Show();
         WindowState = FormWindowState.Normal;
         Activate();
+    }
+
+    private void SetUpdate(string key, string version = null)
+    {
+        updateMessage = key;
+        updateVersion = version;
+        RenderUpdate();
+    }
+
+    private void RenderUpdate()
+    {
+        updateLabel.Text = String.Format(T(updateMessage), WindowsUpdater.Current.ToString(3), updateVersion);
+    }
+
+    private async Task CheckUpdateAsync()
+    {
+        if (quitRequested || !updateButton.Enabled) return;
+        updateButton.Enabled = false;
+        bool downloading = false;
+        try
+        {
+            SetUpdate("updateChecking");
+            WindowsUpdater.Release release;
+            using (var check = CancellationTokenSource.CreateLinkedTokenSource(updateLifetime.Token))
+            {
+                check.CancelAfter(TimeSpan.FromSeconds(20));
+                release = await WindowsUpdater.CheckAsync(WindowsUpdater.Current, check.Token);
+            }
+            if (IsDisposed || quitRequested) return;
+            if (release == null)
+            {
+                SetUpdate("updateLatest");
+                return;
+            }
+
+            string version = release.Version.ToString(3);
+            SetUpdate("updateAvailable", version);
+            string prompt = String.Format(T("updateConfirm"), WindowsUpdater.Current.ToString(3), version);
+            if (proxyKey != null && keyFile == null && !keyInCredentialManager)
+                prompt += Environment.NewLine + Environment.NewLine + T("updateSessionKey");
+            var result = MessageBox.Show(this, prompt, T("checkUpdate"),
+                MessageBoxButtons.YesNo, MessageBoxIcon.Information, MessageBoxDefaultButton.Button2);
+            if (result != DialogResult.Yes) return;
+
+            downloading = true;
+            SetUpdate("updateDownloading", version);
+            var updater = new WindowsUpdater(localData);
+            string executable;
+            using (var download = CancellationTokenSource.CreateLinkedTokenSource(updateLifetime.Token))
+            {
+                download.CancelAfter(TimeSpan.FromMinutes(8));
+                executable = await Task.Run(() => updater.DownloadAsync(release, download.Token));
+            }
+            if (IsDisposed || quitRequested) return;
+            PendingUpdate = executable;
+            SetUpdate("updateRestarting", version);
+            ExitTool();
+        }
+        catch (Exception error)
+        {
+            if (!IsUpdateError(error)) throw;
+            if (!IsDisposed && !quitRequested)
+                SetUpdate(downloading ? "updateStageError" : "updateCheckError");
+        }
+        finally
+        {
+            if (!IsDisposed && PendingUpdate == null) updateButton.Enabled = true;
+        }
+    }
+
+    private static bool IsUpdateError(Exception error)
+    {
+        return error is HttpRequestException || error is IOException ||
+            error is UnauthorizedAccessException || error is InvalidDataException ||
+            error is BadImageFormatException || error is ArgumentException ||
+            error is InvalidOperationException || error is OperationCanceledException ||
+            error is System.Security.SecurityException;
+    }
+
+    internal void ActivateUpdate(WindowsUpdater updater)
+    {
+        try
+        {
+            updater.Activate(Application.ExecutablePath, WindowsUpdater.Current);
+            SetUpdate("updateInstalled");
+        }
+        catch (Exception error)
+        {
+            if (!IsUpdateError(error)) throw;
+            SetUpdate("updateActivationError");
+        }
     }
 
     private void ExitTool()
